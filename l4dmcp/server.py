@@ -1,0 +1,121 @@
+"""Minimal MCP server (stdio, JSON-RPC 2.0) for Left 4 Dead 2 map modding. No dependencies."""
+from __future__ import annotations
+
+import json
+import sys
+import traceback
+
+from . import l4d
+
+PROTOCOL = "2024-11-05"
+
+S = lambda **props: {"type": "object", "properties": props}  # noqa: E731
+STR = lambda d: {"type": "string", "description": d}  # noqa: E731
+INT = lambda d: {"type": "integer", "description": d}  # noqa: E731
+BOOL = lambda d: {"type": "boolean", "description": d}  # noqa: E731
+
+TOOLS = {
+    "l4d_find_install": (
+        "Find the Left 4 Dead 2 install across Steam libraries and report whether vbsp/vvis/vrad are present. "
+        "Warns when only the 2017 Beta tools are found (they crash against the current game).",
+        {**S(game_dir=STR("Override the game folder (otherwise L4D2_DIR or Steam is searched)"))},
+        lambda a: l4d.find_install(a.get("game_dir")),
+    ),
+    "l4d_validate_vmf": (
+        "Cheap structural checks on a .vmf (spawn, finale, duplicate ids, materials). Needs no game install.",
+        {**S(vmf=STR("Path to the .vmf")), "required": ["vmf"]},
+        lambda a: l4d.validate_vmf(a["vmf"]),
+    ),
+    "l4d_compile_map": (
+        "Compile a .vmf with vbsp, vvis and vrad from the Authoring Tools and install the .bsp into left4dead2/maps. "
+        "Returns per-stage exit codes, flagged lines and leak detection.",
+        {**S(vmf=STR("Path to the .vmf"), install=BOOL("Copy the .bsp to the game's maps folder (default true)"),
+             fast=BOOL("Use -fast for vvis and vrad (default true)"), final=BOOL("vrad -final"),
+             skip_vis=BOOL("Skip vvis"), skip_rad=BOOL("Skip vrad (map will be fullbright)"),
+             name=STR("Installed map name (default: the vmf's name)"), game_dir=STR("Override the game folder")),
+         "required": ["vmf"]},
+        lambda a: l4d.compile_map(a["vmf"], a.get("install", True), a.get("fast", True), a.get("final", False),
+                                  a.get("skip_vis", False), a.get("skip_rad", False), a.get("name"), a.get("game_dir")),
+    ),
+    "l4d_run_map": (
+        "Launch L4D2 on a map in a window, wait, kill it, and return the interesting console lines. "
+        "Opens a real game window on the user's desktop for the duration.",
+        {**S(map_name=STR("Map name without .bsp"), seconds=INT("How long to leave the game running (default 75)"),
+             windowed=BOOL("Windowed 800x600 (default true)"), game_dir=STR("Override the game folder")),
+         "required": ["map_name"]},
+        lambda a: l4d.run_map(a["map_name"], a.get("seconds", 75), a.get("windowed", True), a.get("game_dir")),
+    ),
+    "l4d_read_console_log": (
+        "Read left4dead2/console.log (written when the game runs with -condebug), filtered to errors and map events.",
+        {**S(lines=INT("How many lines (default 80)"), all_lines=BOOL("Do not filter"), game_dir=STR("Override the game folder"))},
+        lambda a: l4d.read_console_log(a.get("lines", 80), a.get("game_dir"), a.get("all_lines", False)),
+    ),
+    "l4d_generate_map": (
+        "Generate a procedural campaign map with SolutionsAsService/L4D2MapGenerator (clone it and pass its folder). "
+        "Writes a .vmf and, optionally, the nav-mesh script.",
+        {**S(generator_dir=STR("Folder holding combiner.py"), tilesdir=STR("Tile set, e.g. tiles/corridor"),
+             tilecount=INT("Tiles before the finale"), seed=INT("Random seed"), outfile=STR("Output .vmf"),
+             no_rotate=BOOL("Disable 90/180/270 degree rotation"), cfgfile=STR("Where to write the nav script")),
+         "required": ["generator_dir", "outfile"]},
+        lambda a: l4d.generate_map(a["generator_dir"], a.get("tilesdir", "tiles/corridor"), a.get("tilecount", 12),
+                                   a.get("seed", 42), a["outfile"], a.get("no_rotate", False), a.get("cfgfile")),
+    ),
+}
+
+
+def _schema(props: dict) -> dict:
+    props = dict(props)
+    required = props.pop("required", [])
+    schema = {"type": "object", "properties": props.get("properties", {})}
+    if required:
+        schema["required"] = required
+    return schema
+
+
+def _reply(id_, result=None, error=None) -> None:
+    msg = {"jsonrpc": "2.0", "id": id_}
+    if error is not None:
+        msg["error"] = error
+    else:
+        msg["result"] = result
+    sys.stdout.write(json.dumps(msg) + "\n")
+    sys.stdout.flush()
+
+
+def handle(req: dict) -> None:
+    method, id_ = req.get("method"), req.get("id")
+    if method == "initialize":
+        _reply(id_, {"protocolVersion": PROTOCOL, "capabilities": {"tools": {}},
+                     "serverInfo": {"name": "l4dmcp", "version": "0.1.0"}})
+    elif method == "tools/list":
+        _reply(id_, {"tools": [{"name": n, "description": d, "inputSchema": _schema(p)} for n, (d, p, _) in TOOLS.items()]})
+    elif method == "tools/call":
+        params = req.get("params", {})
+        name, args = params.get("name"), params.get("arguments") or {}
+        if name not in TOOLS:
+            _reply(id_, error={"code": -32602, "message": f"unknown tool {name}"})
+            return
+        try:
+            out = TOOLS[name][2](args)
+            _reply(id_, {"content": [{"type": "text", "text": json.dumps(out, indent=2)}], "isError": False})
+        except Exception:  # report as a tool error, not a protocol error
+            _reply(id_, {"content": [{"type": "text", "text": traceback.format_exc()}], "isError": True})
+    elif method == "ping":
+        _reply(id_, {})
+    elif id_ is not None:
+        _reply(id_, error={"code": -32601, "message": f"method not found: {method}"})
+    # notifications (no id), such as notifications/initialized, need no reply
+
+
+def main() -> None:
+    for line in sys.stdin:
+        line = line.strip()
+        if line:
+            try:
+                handle(json.loads(line))
+            except json.JSONDecodeError:
+                _reply(None, error={"code": -32700, "message": "parse error"})
+
+
+if __name__ == "__main__":
+    main()

@@ -1,1 +1,42 @@
 # L4Dmcp
+
+An MCP server for modding Left 4 Dead 2 maps, built from what we learned getting a procedurally generated campaign map to compile and run in the real game. It has no dependencies beyond Python 3.9+.
+
+## Tools
+
+| Tool | What it does |
+|---|---|
+| `l4d_find_install` | Finds L4D2 across Steam libraries, checks `vbsp`/`vvis`/`vrad`, warns about the wrong (Beta) tools |
+| `l4d_validate_vmf` | Structural checks on a `.vmf` without the game: spawn, finale, duplicate ids, materials |
+| `l4d_compile_map` | Runs `vbsp`, `vvis`, `vrad`, detects leaks, installs the `.bsp` into `left4dead2/maps` |
+| `l4d_run_map` | Launches the game on a map for N seconds and returns the interesting console lines |
+| `l4d_read_console_log` | Reads `console.log` filtered to errors and map events |
+| `l4d_generate_map` | Runs [L4D2MapGenerator](https://github.com/SolutionsAsService/L4D2MapGenerator) to produce a `.vmf` |
+
+`l4d_run_map` opens a real game window on your desktop for the duration.
+
+## Use it
+
+Add to your MCP client config (for Claude Code, `.mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "l4d": { "command": "python", "args": ["-m", "l4dmcp.server"], "cwd": "<path to this repo>" }
+  }
+}
+```
+
+Set `L4D2_DIR` if your game is somewhere Steam's library list does not reveal.
+
+## Before you start
+
+You need the **Left 4 Dead 2 Authoring Tools** (Steam app 563) installed on the same Steam library as the game. Read [docs/learnings.md](docs/learnings.md) first: it saves a day of dead ends, such as the Beta tools that crash on start.
+
+## Test
+
+```
+python -m unittest discover tests
+```
+
+The tests need no game install.
