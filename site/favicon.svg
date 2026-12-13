@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-<style>.c{fill:#14100E}.n{fill:#F5C518}.b1{fill:#E5392B}.b2{fill:#3B82F6}.b3{fill:#3DBE5B}
-@media (prefers-color-scheme:dark){.c{fill:#F3EEE6}}</style>
+<style>.c{fill:#0E120D}.n{fill:#C1121F}.b1{fill:#F5C518}.b2{fill:#4C9BFF}.b3{fill:#7ED13B}
+@media (prefers-color-scheme:dark){.c{fill:#E9E6DC}}</style>
 <path class="c" d="M6 6h38l14 14v38H6z"/>
 <rect class="n" x="6" y="6" width="38" height="9"/>
 <rect class="b1" x="14" y="26" width="10" height="26"/><rect class="b2" x="27" y="34" width="10" height="18"/><rect class="b3" x="40" y="42" width="10" height="10"/>

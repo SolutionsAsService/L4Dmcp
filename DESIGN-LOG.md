@@ -37,3 +37,10 @@ Root `vercel.json`, `site/vercel.json`, `fluid.json` (strict route shape), root 
 - `og.svg` is an SVG; some social crawlers want PNG.
 - Header nav wraps to two rows on a phone.
 - Hero bytes before first use were not recorded (all assets are tiny, no images).
+
+## Second Lite pass: L4D look (2026-12-13)
+Request: more L4D feel, green and red accents, zombie feel. Panel not convened (Lite).
+- **M3 (BREAK from the keycard-on-bone look):** the whole site goes to a grimy near-black ground with a faint noise layer, infected green for the logo and Learned, blood red for the header edge, footer edge, notes and Doom, hazard yellow for Tools, survivor blue for Compile. Impact stencil headings in capitals, blood drips under the hero and every section banner, a slow light-flicker on the logo (off when reduced motion is requested).
+- Palette check rewritten for the dark grounds: min pairwise ΔE76 between hues 55.5 (need 30); every hue and text colour at 4.5:1 or better on every ground it sits on (worst: Doom red 5.10 on panel, Compile blue 5.89 on panel). The first red (#F0483A) failed at 3.86 to 4.43 on some grounds and was lightened to #F6594B.
+- Measured after the change: 1280x800 hero bottom 689 of 800; 375x812 hero bottom 744 of 812; no sideways scroll and no text under 12.88 px on all six pages at 375 px. Looked at a screenshot of the desktop home and the phone Doom page.
+- Not re-measured: focus rings and touch taps. The drip is decoration with `aria-hidden`.

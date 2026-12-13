@@ -16,10 +16,11 @@ ADDR = "https://l4dmcp.shadw.app"
 REPO = "https://github.com/SolutionsAsService/L4Dmcp"
 GEN = "https://github.com/SolutionsAsService/L4D2MapGenerator"
 
-# Doom's own item colours: yellow, red and blue keycards, green armour (see palette_check.py)
-HUES = {"tools": "#F5C518", "doom": "#E5392B", "compile": "#3B82F6", "learned": "#3DBE5B"}
-INK = {"tools": "#7A5C00", "doom": "#B3261A", "compile": "#1D4FBF", "learned": "#1E7A34"}
-WASH = {"tools": "#FBF1CC", "doom": "#FAE0DC", "compile": "#DDE8FD", "learned": "#DCF2E1"}
+# L4D look: infected green, blood red, hazard yellow, survivor blue, on grimy near-black (see palette_check.py)
+HUES = {"tools": "#F5C518", "doom": "#F6594B", "compile": "#4C9BFF", "learned": "#7ED13B"}
+WASH = {"tools": "#262107", "doom": "#2D0F0D", "compile": "#0E1B2E", "learned": "#13240D"}
+GROUND, PANEL = "#0E120D", "#1A2018"
+
 
 PAGES = [  # file, nav label, category, title, description
     ("index.html", "Home", None, "L4Dmcp: build Left 4 Dead 2 maps from code", "An MCP server that finds, converts, compiles and runs Left 4 Dead 2 maps, and turns Doom levels into playable L4D2 maps."),
@@ -44,7 +45,7 @@ def n(x: int) -> str:
 def keycard(x, y, w, h, cat, kicker, big, small, href, notch=22):
     hue = HUES[cat]
     d = f"M{x},{y} h{w-notch} l{notch},{notch} v{h-notch} h{-w} z"
-    return (f'<a href="{href}" class="tile t-{cat}"><path d="{d}" fill="#221C19" stroke="{hue}" stroke-width="4"/>'
+    return (f'<a href="{href}" class="tile t-{cat}"><path d="{d}" fill="#1A2018" stroke="{hue}" stroke-width="4"/>'
             f'<rect x="{x}" y="{y}" width="{w-notch}" height="10" fill="{hue}"/>'
             f'<text x="{x+16}" y="{y+40}" class="k" fill="{hue}">{e(kicker)}</text>'
             f'<text x="{x+16}" y="{y+h*0.66:.0f}" class="big" fill="{hue}">{e(big)}</text>'
@@ -80,7 +81,7 @@ def hero_svg(mobile: bool) -> str:
         for i, (cat, a, b) in enumerate(stops):
             x = 12 + i * (bw + bg)
             hue = HUES[cat]
-            parts.append(f'<rect x="{x}" y="{py}" width="{bw}" height="{bh}" fill="#221C19" stroke="{hue}" stroke-width="3"/>'
+            parts.append(f'<rect x="{x}" y="{py}" width="{bw}" height="{bh}" fill="#1A2018" stroke="{hue}" stroke-width="3"/>'
                          f'<text x="{x+14}" y="{py+40}" class="mono" fill="#F3EEE6">{e(a)}</text>'
                          f'<text x="{x+14}" y="{py+72}" class="sm" fill="{hue}">{e(b)}</text>')
             if i < 3:
@@ -106,7 +107,7 @@ def hero_svg(mobile: bool) -> str:
     for i, (cat, a, b) in enumerate(stops):
         y = py + i * 60
         hue = HUES[cat]
-        parts.append(f'<rect x="6" y="{y}" width="348" height="50" fill="#221C19" stroke="{hue}" stroke-width="3"/>'
+        parts.append(f'<rect x="6" y="{y}" width="348" height="50" fill="#1A2018" stroke="{hue}" stroke-width="3"/>'
                      f'<text x="18" y="{y+22}" class="mono m" fill="#F3EEE6">{e(a)}</text>'
                      f'<text x="18" y="{y+41}" class="sm m" fill="{hue}">{e(b)}</text>')
         if i < 3:
@@ -117,73 +118,74 @@ def hero_svg(mobile: bool) -> str:
 
 # ------------------------------------------------------------------ page shell
 CSS = f"""
-:root{{--night:#14100E;--panel:#221C19;--bone:#F3EEE6;--ink:#1A1512;--muted:#5C534B;
+:root{{--bg:{GROUND};--panel:{PANEL};--text:#E9E6DC;--muted:#B5B8A8;--blood:#C1121F;--green:#7ED13B;
 --tools:{HUES['tools']};--doom:{HUES['doom']};--compile:{HUES['compile']};--learned:{HUES['learned']};
---tools-ink:{INK['tools']};--doom-ink:{INK['doom']};--compile-ink:{INK['compile']};--learned-ink:{INK['learned']};
---wash:{WASH['tools']};--accent:var(--tools);--accent-ink:var(--tools-ink)}}
+--wash:{WASH['tools']};--accent:var(--tools)}}
 *{{box-sizing:border-box}}
-html{{-webkit-text-size-adjust:100%}}
-body{{margin:0;background:var(--bone);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}}
-a{{color:var(--accent-ink);text-underline-offset:3px}}
-a:focus-visible,button:focus-visible{{outline:3px solid var(--accent-ink);outline-offset:2px}}
+html{{-webkit-text-size-adjust:100%;background:var(--bg)}}
+body{{margin:0;background:var(--bg);color:var(--text);font:17px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .6 0 0 0 0 .4 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E")}}
+a{{color:var(--accent);text-underline-offset:3px}}
+a:focus-visible,button:focus-visible{{outline:3px solid var(--accent);outline-offset:2px}}
 code,pre,.mono{{font-family:ui-monospace,SFMono-Regular,Consolas,Menlo,monospace}}
-code{{background:#E6DFD3;padding:.1em .35em;border-radius:3px;font-size:.92em;overflow-wrap:anywhere}}
-pre{{background:var(--night);color:var(--bone);padding:16px 18px;overflow-x:auto;font-size:14px;line-height:1.55;border-left:6px solid var(--accent);margin:1.2em 0}}
+code{{background:#252D21;padding:.1em .35em;border-radius:3px;font-size:.92em;overflow-wrap:anywhere;color:#F1EEE3}}
+pre{{background:#080B07;color:#E9E6DC;padding:16px 18px;overflow-x:auto;font-size:14px;line-height:1.55;border-left:6px solid var(--accent);margin:1.2em 0}}
 pre code{{background:none;padding:0;color:inherit;overflow-wrap:normal}}
-.skip{{position:absolute;left:-999px;top:0;background:var(--bone);color:var(--ink);padding:12px 16px;z-index:10}}
+.skip{{position:absolute;left:-999px;top:0;background:var(--bg);color:var(--text);padding:12px 16px;z-index:10}}
 .skip:focus{{left:8px;top:8px}}
-header.bar{{background:var(--night);position:sticky;top:0;z-index:5;border-bottom:4px solid var(--accent)}}
+header.bar{{background:#080B07;position:sticky;top:0;z-index:5;border-bottom:4px solid var(--blood)}}
 .bar .in{{max-width:1180px;margin:0 auto;padding:0 16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:56px}}
-.brand{{color:var(--bone);font:900 22px/1 "Arial Black",Impact,system-ui,sans-serif;letter-spacing:.02em;text-decoration:none;padding:12px 8px 12px 0;min-height:44px;display:inline-flex;align-items:center}}
-.brand b{{color:var(--tools)}}
+.brand{{color:var(--text);font:900 24px/1 Impact,"Arial Black",system-ui,sans-serif;letter-spacing:.04em;text-decoration:none;padding:12px 8px 12px 0;min-height:44px;display:inline-flex;align-items:center;text-transform:uppercase}}
+.brand b{{color:var(--green);text-shadow:0 0 10px #4f8a1f}}
 nav.main{{display:flex;flex-wrap:wrap;gap:2px;margin-left:auto}}
-nav.main a{{color:var(--bone);text-decoration:none;padding:10px 12px;min-height:44px;display:inline-flex;align-items:center;font-size:15px;border-bottom:4px solid transparent}}
-nav.main a[aria-current=page]{{border-bottom-color:var(--accent);font-weight:700}}
-nav.main a:hover{{background:#2d2521}}
-.hero{{background:var(--night);color:var(--bone);padding:20px 0 28px}}
+nav.main a{{color:var(--text);text-decoration:none;padding:10px 12px;min-height:44px;display:inline-flex;align-items:center;font-size:15px;border-bottom:4px solid transparent;text-transform:uppercase;letter-spacing:.06em;font-weight:600}}
+nav.main a[aria-current=page]{{border-bottom-color:var(--accent);color:var(--accent)}}
+nav.main a:hover{{background:#1B2417}}
+.hero{{position:relative;background:radial-gradient(120% 90% at 50% 0%,#1B2A14 0%,#0E120D 62%);color:var(--text);padding:20px 0 46px;border-bottom:0}}
+.drip{{position:absolute;left:0;right:0;bottom:-1px;height:30px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='30' preserveAspectRatio='none' viewBox='0 0 240 30'%3E%3Cpath d='M0 0h240v6c-8 0-10 4-12 10s-3 14-8 14-6-8-7-14-4-10-10-10-8 5-9 12-3 12-7 12-5-8-6-14-5-10-12-10-9 3-10 9-3 15-8 15-6-9-7-15-3-9-9-9-10 6-11 14-3 12-8 12-5-8-6-14-4-12-12-12z' fill='%23C1121F'/%3E%3C/svg%3E") repeat-x;background-size:240px 30px;pointer-events:none}}
 .wrap{{max-width:1180px;margin:0 auto;padding:0 16px}}
-.hero h1{{font:900 clamp(34px,6vw,60px)/1 "Arial Black",Impact,system-ui,sans-serif;margin:0 0 8px;letter-spacing:.01em}}
-.hero h1 em{{font-style:normal;color:var(--tools)}}
-.hero p.lede{{margin:0 0 16px;max-width:60ch;font-size:clamp(16px,2.2vw,19px);color:#E6DFD3}}
+.hero h1{{font:900 clamp(38px,7vw,70px)/1 Impact,"Arial Black",system-ui,sans-serif;margin:0 0 8px;letter-spacing:.03em;text-transform:uppercase}}
+.hero h1 em{{font-style:normal;color:var(--green);text-shadow:0 0 18px #4f8a1f}}
+.hero p.lede{{margin:0 0 16px;max-width:60ch;font-size:clamp(16px,2.2vw,19px);color:#D5D6C8}}
 .hero-fig{{display:block;width:100%;height:auto}}
 .hero-fig .k{{font:700 15px/1 system-ui,sans-serif;letter-spacing:.14em}}
-.hero-fig .big{{font:900 64px/1 "Arial Black",Impact,system-ui,sans-serif}}
+.hero-fig .big{{font:900 64px/1 Impact,"Arial Black",system-ui,sans-serif}}
 .hero-fig .sm{{font:600 16px/1.2 system-ui,sans-serif}}
 .hero-fig .mono{{font:600 19px/1 ui-monospace,Consolas,monospace}}
 .hero-fig .big.m{{font-size:48px}} .hero-fig .sm.m{{font-size:13px}} .hero-fig .mono.m{{font-size:14.5px}}
-.hero-fig a:focus-visible .tile,.hero-fig a:focus-visible{{outline:3px solid var(--bone)}}
-.hero-fig a:hover path{{fill:#2d2521}}
+.hero-fig a:focus-visible{{outline:3px solid var(--text)}}
+.hero-fig a:hover path{{fill:#26301F}}
 .mob{{display:none}}
 .hero .wrap{{display:flex;flex-direction:column}}
 @media (max-width:760px){{.desk{{display:none}}.mob{{display:block}}.hero{{padding-top:14px}}.hero p.lede{{order:3;margin:14px 0 0}}.hero h1{{margin-bottom:10px}}}}
-main.page{{max-width:820px;margin:0 auto;padding:28px 16px 56px}}
-.band{{background:var(--wash);border-bottom:4px solid var(--accent)}}
-.band .wrap{{padding-top:32px;padding-bottom:24px}}
-.band h1{{font:900 clamp(30px,5vw,46px)/1.05 "Arial Black",Impact,system-ui,sans-serif;margin:0 0 8px}}
-.band p{{margin:0;max-width:62ch;font-size:18px}}
-h2{{font:800 24px/1.2 system-ui,sans-serif;margin:2em 0 .5em;border-top:3px solid var(--accent);padding-top:14px}}
+main.page{{max-width:820px;margin:0 auto;padding:30px 16px 56px}}
+.band{{position:relative;background:linear-gradient(180deg,var(--wash),var(--bg));padding-bottom:22px}}
+.band .wrap{{padding-top:34px;padding-bottom:18px}}
+.band h1{{font:900 clamp(32px,5vw,50px)/1.05 Impact,"Arial Black",system-ui,sans-serif;margin:0 0 8px;color:var(--accent);text-transform:uppercase;letter-spacing:.03em}}
+.band p{{margin:0;max-width:62ch;font-size:18px;color:#D5D6C8}}
+h2{{font:800 24px/1.2 Impact,"Arial Black",system-ui,sans-serif;letter-spacing:.03em;text-transform:uppercase;margin:2em 0 .5em;border-top:3px solid var(--accent);padding-top:14px;color:#F3F0E6}}
 h3{{font:700 18px/1.3 system-ui,sans-serif;margin:1.4em 0 .3em}}
 table{{border-collapse:collapse;width:100%;font-size:15.5px;margin:1em 0}}
-th,td{{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid #CFC6B8}}
-th{{background:#E6DFD3;font-size:14px}}
+th,td{{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid #2F382B}}
+th{{background:#1A2018;font-size:14px;color:var(--accent)}}
 .tw{{overflow-x:auto;-webkit-overflow-scrolling:touch}}
-.note{{border-left:6px solid var(--accent);background:#fff;padding:10px 16px;margin:1.2em 0}}
-.pill{{display:inline-block;padding:2px 10px;font-size:13px;font-weight:700;border:2px solid var(--accent-ink);color:var(--accent-ink)}}
+.note{{border-left:6px solid var(--blood);background:#1F1210;padding:10px 16px;margin:1.2em 0}}
 .cards{{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:1.4em 0}}
-.card{{display:block;background:#fff;border-top:8px solid var(--c);padding:14px 16px 16px;text-decoration:none;color:var(--ink);min-height:44px}}
-.card b{{display:block;font-size:19px;color:var(--ci);margin-bottom:4px}}
-.card:hover{{background:#FBF8F2}}
-footer{{background:var(--night);color:#D9D0C3;padding:28px 0;font-size:15px}}
-footer a{{color:#F5C518}}
+.card{{display:block;background:var(--panel);border-top:8px solid var(--c);padding:14px 16px 16px;text-decoration:none;color:var(--text);min-height:44px}}
+.card b{{display:block;font-size:19px;color:var(--c);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}}
+.card:hover{{background:#232C1F}}
+footer{{background:#080B07;color:#C9CBBB;padding:28px 0;font-size:15px;border-top:4px solid var(--blood)}}
+footer a{{color:var(--green)}}
 footer .wrap{{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between}}
 footer a{{min-height:44px;display:inline-flex;align-items:center}}
 @media (max-width:600px){{body{{font-size:17px}}main.page{{padding-top:20px}}th,td{{padding:8px 6px}}}}
-@media (prefers-reduced-motion:no-preference){{.card{{transition:background .15s}}}}
+@media (prefers-reduced-motion:no-preference){{.card{{transition:background .15s}}.brand b{{animation:flick 7s steps(1) infinite}}
+@keyframes flick{{0%,93%,96%,100%{{opacity:1}}94%,97%{{opacity:.35}}}}}}
 """
 
-FAVICON = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-<style>.c{{fill:#14100E}}.n{{fill:#F5C518}}.b1{{fill:#E5392B}}.b2{{fill:#3B82F6}}.b3{{fill:#3DBE5B}}
-@media (prefers-color-scheme:dark){{.c{{fill:#F3EEE6}}}}</style>
+FAVICON = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<style>.c{fill:#0E120D}.n{fill:#C1121F}.b1{fill:#F5C518}.b2{fill:#4C9BFF}.b3{fill:#7ED13B}
+@media (prefers-color-scheme:dark){.c{fill:#E9E6DC}}</style>
 <path class="c" d="M6 6h38l14 14v38H6z"/>
 <rect class="n" x="6" y="6" width="38" height="9"/>
 <rect class="b1" x="14" y="26" width="10" height="26"/><rect class="b2" x="27" y="34" width="10" height="18"/><rect class="b3" x="40" y="42" width="10" height="10"/>
@@ -191,9 +193,12 @@ FAVICON = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
 """
 
 
+DRIP = '<div class="drip" aria-hidden="true"></div>'
+
+
 def shell(file: str, title: str, desc: str, cat: str | None, body: str, hero: str | None = None) -> str:
     accent = cat or "tools"
-    style_vars = (f":root{{--accent:var(--{accent});--accent-ink:var(--{accent}-ink);--wash:{WASH[accent]}}}")
+    style_vars = (f":root{{--accent:var(--{accent});--wash:{WASH[accent]}}}")
     nav = "".join(f'<a href="{f}"{" aria-current=\"page\"" if f == file else ""}>{e(lbl)}</a>' for f, lbl, *_ in PAGES)
     canon = ADDR + "/" + ("" if file == "index.html" else file[:-5])
     ogt = e(title)
@@ -204,7 +209,7 @@ def shell(file: str, title: str, desc: str, cat: str | None, body: str, hero: st
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(title if file != 'index.html' else 'L4Dmcp: build Left 4 Dead 2 maps from code')}</title>
 <meta name="description" content="{e(desc)}">
-<meta name="theme-color" content="#14100E">
+<meta name="theme-color" content="#0E120D">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="{canon}">
 <meta property="og:type" content="website"><meta property="og:title" content="{ogt}"><meta property="og:description" content="{e(desc)}">
@@ -216,7 +221,7 @@ def shell(file: str, title: str, desc: str, cat: str | None, body: str, hero: st
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="bar"><div class="in"><a class="brand" href="index.html">L4D<b>mcp</b></a><nav class="main" aria-label="Main">{nav}</nav></div></header>
-{hero if hero else f'<div class="band"><div class="wrap"><h1>{e(title)}</h1><p>{e(desc)}</p></div></div>'}
+{hero if hero else f'<div class="band"><div class="wrap"><h1>{e(title)}</h1><p>{e(desc)}</p></div>{DRIP}</div>'}
 <main class="page" id="main">
 {body}
 </main>
@@ -234,17 +239,17 @@ def page_index() -> str:
 <h1>L4D<em>mcp</em></h1>
 <p class="lede">Build Left 4 Dead 2 maps from code. Find the game, compile with vbsp, vvis and vrad, run it, read the log, and turn Doom levels into playable L4D2 maps.</p>
 {hero_svg(False)}{hero_svg(True)}
-</div></section>"""
+</div>{DRIP}</section>"""
     body = f"""
 <h2>What it is</h2>
 <p>L4Dmcp is a Model Context Protocol server for modding Left 4 Dead 2 maps. An AI assistant, or any MCP client, can call its nine tools to do what used to take a day of dead ends: find the install, check the compile tools, build a map, load it in the game and read what the engine thought of it.</p>
 <p>It grew out of getting a procedurally generated campaign map to compile and run in the real game, then pointing the same pipeline at Doom. It has no dependencies beyond Python and runs over standard input and output.</p>
 <h2>Where to go</h2>
 <div class="cards">
-<a class="card" style="--c:var(--tools);--ci:var(--tools-ink)" href="tools.html"><b>Tools</b>The nine tools, their inputs and what they return.</a>
-<a class="card" style="--c:var(--doom);--ci:var(--doom-ink)" href="doom.html"><b>Doom</b>How a WAD becomes a map, and how {f['levels_ok']} of {f['levels']} Freedoom levels compiled.</a>
-<a class="card" style="--c:var(--compile);--ci:var(--compile-ink)" href="compile.html"><b>Compile</b>One call from a VMF to a map you can load.</a>
-<a class="card" style="--c:var(--learned);--ci:var(--learned-ink)" href="learned.html"><b>Learned</b>The tools that crash, the limits that bite, and the fixes.</a>
+<a class="card" style="--c:var(--tools)" href="tools.html"><b>Tools</b>The nine tools, their inputs and what they return.</a>
+<a class="card" style="--c:var(--doom)" href="doom.html"><b>Doom</b>How a WAD becomes a map, and how {f['levels_ok']} of {f['levels']} Freedoom levels compiled.</a>
+<a class="card" style="--c:var(--compile)" href="compile.html"><b>Compile</b>One call from a VMF to a map you can load.</a>
+<a class="card" style="--c:var(--learned)" href="learned.html"><b>Learned</b>The tools that crash, the limits that bite, and the fixes.</a>
 </div>
 <h2>What is proven, and what is not</h2>
 <p>Proven on one Windows machine with the Steam build of L4D2: the generated corridor map compiled, loaded and could be walked end to end; the Doom E1M1 level compiled, loaded and was lit and viewed in game; and {f['levels_ok']} of {f['levels']} Freedoom levels passed vbsp and vvis without a leak.</p>
@@ -413,10 +418,10 @@ def main():
     (OUT / "style.css").write_text(CSS.strip() + "\n")
     (OUT / "favicon.svg").write_text(FAVICON)
     (OUT / "og.svg").write_text(
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="#14100E"/>'
-        f'<text x="60" y="220" font-family="Arial Black,Impact,sans-serif" font-size="150" font-weight="900" fill="#F3EEE6">L4D<tspan fill="#F5C518">mcp</tspan></text>'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="#0E120D"/>'
+        f'<text x="60" y="220" font-family="Arial Black,Impact,sans-serif" font-size="150" font-weight="900" fill="#F3EEE6">L4D<tspan fill="#7ED13B">mcp</tspan></text>'
         f'<text x="64" y="300" font-family="system-ui,sans-serif" font-size="38" fill="#E6DFD3">Build Left 4 Dead 2 maps from code</text>'
-        + "".join(f'<rect x="{64+i*270}" y="380" width="250" height="170" fill="#221C19" stroke="{h}" stroke-width="6"/><rect x="{64+i*270}" y="380" width="250" height="14" fill="{h}"/>' for i, h in enumerate(HUES.values()))
+        + "".join(f'<rect x="{64+i*270}" y="380" width="250" height="170" fill="#1A2018" stroke="{h}" stroke-width="6"/><rect x="{64+i*270}" y="380" width="250" height="14" fill="{h}"/>' for i, h in enumerate(HUES.values()))
         + "</svg>")
     (OUT / "vercel.json").write_text(json.dumps({"framework": None, "installCommand": "", "buildCommand": "", "outputDirectory": ".", "cleanUrls": True, "fluid": True}, indent=2) + "\n")
     builders = {"index.html": page_index, "tools.html": page_tools, "doom.html": page_doom, "compile.html": page_compile,
