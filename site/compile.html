@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Compile and run</title>
+<meta name="description" content="vbsp, vvis and vrad from one call, then the game and its console log.">
+<meta name="theme-color" content="#14100E">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://l4dmcp.shadw.app/compile">
+<meta property="og:type" content="website"><meta property="og:title" content="Compile and run"><meta property="og:description" content="vbsp, vvis and vrad from one call, then the game and its console log.">
+<meta property="og:url" content="https://l4dmcp.shadw.app/compile"><meta property="og:image" content="https://l4dmcp.shadw.app/og.svg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="style.css">
+<style>:root{--accent:var(--compile);--accent-ink:var(--compile-ink);--wash:#DDE8FD}</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar"><div class="in"><a class="brand" href="index.html">L4D<b>mcp</b></a><nav class="main" aria-label="Main"><a href="index.html">Home</a><a href="tools.html">Tools</a><a href="doom.html">Doom</a><a href="compile.html" aria-current="page">Compile</a><a href="learned.html">Learned</a><a href="start.html">Start</a></nav></div></header>
+<div class="band"><div class="wrap"><h1>Compile and run</h1><p>vbsp, vvis and vrad from one call, then the game and its console log.</p></div></div>
+<main class="page" id="main">
+
+<h2>One call</h2>
+<p><code>l4d_compile_map</code> runs the three Source compile tools from the game’s own <code>bin</code> folder, in order, and stops at the first failure. Each stage reports its exit code, how long it took, the lines that matter and whether the map leaked.</p>
+<ol>
+<li><b>vbsp</b> turns the VMF into a BSP. A line reading <code>**** leaked ****</code> means the map is not sealed.</li>
+<li><b>vvis</b> works out what can see what. With a leak it has nothing to read.</li>
+<li><b>vrad</b> bakes the lighting. <code>-fast</code> is the default; <code>-final</code> is slower and prettier.</li>
+</ol>
+<p>On success the BSP is copied into <code>left4dead2/maps</code> and the result carries the map name, so <code>map &lt;name&gt;</code> loads it.</p>
+<pre><code>{"name": "l4d_compile_map",
+ "arguments": {"vmf": "C:/maps/corridor.vmf", "name": "gen_corridor"}}</code></pre>
+<h2>Run and read</h2>
+<p><code>l4d_run_map</code> starts the game on the map with <code>-condebug</code>, waits, closes it and returns the console lines worth reading. A map that loaded shows <code>Host_NewGame on map</code>. If the game is already open the second launch is refused, so type <code>map &lt;name&gt;</code> into the running console instead.</p>
+<p><code>l4d_read_console_log</code> reads the same file at any time, filtered to errors and map events. The noise it hides is real: script performance warnings, missing fonts and cheat-variable complaints.</p>
+<h2>Before the first compile</h2>
+<p>You need the <b>Left 4 Dead 2 Authoring Tools</b> (Steam app 563) installed on the same Steam library as the game. They put <code>vbsp.exe</code>, <code>vvis.exe</code>, <code>vrad.exe</code> and Hammer into the game’s <code>bin</code> folder. <code>l4d_find_install</code> checks all of this and tells you what is missing.</p>
+<div class="note"><b>The Beta tools do not work.</b> The older “Left 4 Dead 2 Beta Authoring Tools” (app 223540) install a 2017 <code>vbsp.exe</code> with no engine DLLs. It exits with a missing-DLL error on its own and crashes on start when given the current game’s DLLs.</div>
+
+</main>
+<footer><div class="wrap"><span>L4Dmcp is MIT licensed. It is not made by or affiliated with Valve.</span>
+<span><a href="https://github.com/SolutionsAsService/L4Dmcp">L4Dmcp on GitHub</a> · <a href="https://github.com/SolutionsAsService/L4D2MapGenerator">L4D2MapGenerator</a></span></div></footer>
+</body>
+</html>

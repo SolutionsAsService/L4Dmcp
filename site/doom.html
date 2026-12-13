@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Doom levels in L4D2</title>
+<meta name="description" content="How a Doom WAD becomes an L4D2 map: floors, walls, spawns, enemies, crate stairs, lights and a nav script.">
+<meta name="theme-color" content="#14100E">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://l4dmcp.shadw.app/doom">
+<meta property="og:type" content="website"><meta property="og:title" content="Doom levels in L4D2"><meta property="og:description" content="How a Doom WAD becomes an L4D2 map: floors, walls, spawns, enemies, crate stairs, lights and a nav script.">
+<meta property="og:url" content="https://l4dmcp.shadw.app/doom"><meta property="og:image" content="https://l4dmcp.shadw.app/og.svg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="style.css">
+<style>:root{--accent:var(--doom);--accent-ink:var(--doom-ink);--wash:#FAE0DC}</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar"><div class="in"><a class="brand" href="index.html">L4D<b>mcp</b></a><nav class="main" aria-label="Main"><a href="index.html">Home</a><a href="tools.html">Tools</a><a href="doom.html" aria-current="page">Doom</a><a href="compile.html">Compile</a><a href="learned.html">Learned</a><a href="start.html">Start</a></nav></div></header>
+<div class="band"><div class="wrap"><h1>Doom levels in L4D2</h1><p>How a Doom WAD becomes an L4D2 map: floors, walls, spawns, enemies, crate stairs, lights and a nav script.</p></div></div>
+<main class="page" id="main">
+
+<h2>How a WAD becomes a map</h2>
+<p>A Doom level is a flat plan: vertices, lines, sectors with a floor and ceiling height. The converter reads the level’s own BSP tree, where every leaf is already a convex polygon, clips each leaf by the lines that bound it, and extrudes the result into Source brushes.</p>
+<ol>
+<li><b>Floors and ceilings.</b> One slab per polygon, merged with neighbours of the same height and material while they stay convex. They are <code>func_detail</code>, which keeps visibility cheap.</li>
+<li><b>Walls.</b> Every one-sided line becomes a slab pushed outward, chained where lines run straight on.</li>
+<li><b>Seal.</b> A base under everything, a lid over everything, and a perimeter wall, so a gap in a thin Doom wall opens into a sealed pocket and not a leak.</li>
+<li><b>Heights.</b> Doom’s 24-unit steps are scaled to L4D2’s 18, and every room gets at least 112 units of headroom. A closed Doom door becomes an open doorway.</li>
+</ol>
+<h2>What it adds for the game</h2>
+<ul>
+<li><b>Spawns.</b> Player 1 is <code>info_player_start</code>. Four ordered <code>info_survivor_position</code> sit around it, Doom’s deathmatch starts add more, and an <code>info_director</code> is placed.</li>
+<li><b>Items.</b> Shotguns, rifles, medkits, pills, pipe bombs and the chainsaw become L4D2 item spawns.</li>
+<li><b>Enemies.</b> Weak monsters become <code>infected</code>, which wait and give chase once they see you. Big ones become director-spawned specials and tanks.</li>
+<li><b>Crate stairs.</b> Doom has no jump and L4D2 jumps about 40 units, so any ledge higher than that gets a stair of crates on its low side, each step at most 34 high.</li>
+<li><b>Lights.</b> One light per room, more in big rooms, dim with a falloff, green over damaging floors and blinking where Doom blinked. The first version was blinding.</li>
+<li><b>Materials.</b> Each Doom flat and wall texture maps to one of several retail L4D2 concrete, metal and brick materials, always the same one.</li>
+</ul>
+<h2>E1M1, measured</h2>
+<div class="tw"><table><tbody>
+<tr><th>Sectors in the level</th><td>182</td></tr>
+<tr><th>Floor and ceiling slabs</th><td>1,163</td></tr>
+<tr><th>Wall slabs</th><td>474</td></tr>
+<tr><th>Crate stairs</th><td>51</td></tr>
+<tr><th>Infected and special spawns</th><td>29</td></tr>
+<tr><th>Item spawns</th><td>8</td></tr>
+<tr><th>Lights</th><td>203</td></tr>
+</tbody></table></div>
+<h2>All 68 Freedoom levels</h2>
+<p>Each level ran through the converter, vbsp and vvis, with no leak allowed. The converter tries indoor first, then open-air (no ceilings, a sky brush and a sun), then open-air with simpler geometry, because vbsp stops at about 65,000 t-junction indices.</p>
+<div class="tw"><table><thead><tr><th>Mode that worked</th><th>Levels</th><th>Which</th></tr></thead><tbody>
+<tr><td>Indoor</td><td>59</td><td>Everything else</td></tr>
+<tr><td>Open-air</td><td>7</td><td>e2m9, e4m2, e4m7, map10, map11, map15, map20</td></tr>
+<tr><td>Open-air, simplified</td><td>2</td><td>map12, map28</td></tr>
+</tbody></table></div>
+<div class="note"><b>Not yet proven in game.</b> The nav script, infected movement and the crate stairs have not been run in a live game. Without a nav mesh the infected stand still. Doors, lifts and crushers are not simulated.</div>
+<h2>Try it</h2>
+<pre><code>python doom2vmf.py freedoom/levels/e1m1.wad e1m1.vmf --level E1M1 --nav-cfg e1m1_nav.cfg
+python doom2vmf.py freedoom/levels/map10.wad map10.vmf --sky</code></pre>
+<p>Or call <code>l4d_doom_build</code> and let it pick the mode. The converter lives in <a href="https://github.com/SolutionsAsService/L4D2MapGenerator">L4D2MapGenerator</a> and is vendored into L4Dmcp. Freedoom’s levels are under a modified BSD license.</p>
+
+</main>
+<footer><div class="wrap"><span>L4Dmcp is MIT licensed. It is not made by or affiliated with Valve.</span>
+<span><a href="https://github.com/SolutionsAsService/L4Dmcp">L4Dmcp on GitHub</a> · <a href="https://github.com/SolutionsAsService/L4D2MapGenerator">L4D2MapGenerator</a></span></div></footer>
+</body>
+</html>

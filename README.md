@@ -43,3 +43,7 @@ python -m unittest discover tests
 ```
 
 The tests need no game install.
+
+## Site
+
+`site/` is a static, multi-page site that explains the server. It is committed already built, so it deploys on Shadw or Vercel with no build step. To rebuild after editing `_src/`, run `python _src/build_site.py` then `python _src/check_site.py`.

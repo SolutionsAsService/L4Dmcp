@@ -1,0 +1,15 @@
+{
+  "_source": "Counts from the real runs: the nine tools in l4dmcp/server.py; the 68-level Freedoom batch (59 indoor, 7 open-air, 2 simplified) and the E1M1 build of 2026-12-13.",
+  "tools": 9,
+  "authoring_app": 563,
+  "beta_app": 223540,
+  "beta_server_app": 227040,
+  "levels": 68,
+  "levels_ok": 68,
+  "indoor": 59,
+  "open_air": 7,
+  "open_air_levels": ["e2m9", "e4m2", "e4m7", "map10", "map11", "map15", "map20"],
+  "simplified": 2,
+  "simplified_levels": ["map12", "map28"],
+  "e1m1": {"name": "E1M1", "sectors": 182, "slabs": 1163, "walls": 474, "stairs": 51, "enemies": 29, "items": 8, "lights": 203}
+}

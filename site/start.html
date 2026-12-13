@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Get started</title>
+<meta name="description" content="Install the Authoring Tools, add the server to your MCP client and build your first map.">
+<meta name="theme-color" content="#14100E">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://l4dmcp.shadw.app/start">
+<meta property="og:type" content="website"><meta property="og:title" content="Get started"><meta property="og:description" content="Install the Authoring Tools, add the server to your MCP client and build your first map.">
+<meta property="og:url" content="https://l4dmcp.shadw.app/start"><meta property="og:image" content="https://l4dmcp.shadw.app/og.svg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="style.css">
+<style>:root{--accent:var(--tools);--accent-ink:var(--tools-ink);--wash:#FBF1CC}</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar"><div class="in"><a class="brand" href="index.html">L4D<b>mcp</b></a><nav class="main" aria-label="Main"><a href="index.html">Home</a><a href="tools.html">Tools</a><a href="doom.html">Doom</a><a href="compile.html">Compile</a><a href="learned.html">Learned</a><a href="start.html" aria-current="page">Start</a></nav></div></header>
+<div class="band"><div class="wrap"><h1>Get started</h1><p>Install the Authoring Tools, add the server to your MCP client and build your first map.</p></div></div>
+<main class="page" id="main">
+
+<h2>1. Install the tools</h2>
+<p>On Steam, install <b>Left 4 Dead 2</b> and then <b>Left 4 Dead 2 Authoring Tools</b> (<code>steam://install/563</code>) on the <i>same library drive</i>. If that drive is nearly full the install is refused, so make room first.</p>
+<h2>2. Get the server</h2>
+<pre><code>git clone https://github.com/SolutionsAsService/L4Dmcp.git
+cd L4Dmcp
+python -m unittest discover tests</code></pre>
+<p>It needs Python 3.9 or newer and nothing else. The tests need no game install.</p>
+<h2>3. Add it to your MCP client</h2>
+<pre><code>{
+  "mcpServers": {
+    "l4d": { "command": "python", "args": ["-m", "l4dmcp.server"], "cwd": "C:/path/to/L4Dmcp" }
+  }
+}</code></pre>
+<p>Set <code>L4D2_DIR</code> if the game lives somewhere Steam’s library list does not show.</p>
+<h2>4. Build something</h2>
+<p>Ask your assistant to run <code>l4d_find_install</code> first. Then try a Doom level: download <a href="https://github.com/freedoom/freedoom">Freedoom</a>, and call <code>l4d_doom_build</code> on <code>levels/e1m1.wad</code>. When it finishes, type the <code>map</code> command it returns into the game’s console.</p>
+<h2>5. Add infected movement</h2>
+<p>In the console: <code>sv_cheats 1</code>, load the map, <code>exec &lt;map&gt;_nav</code>, then press numpad <code>+</code> until it prints <code>Finished</code>.</p>
+
+</main>
+<footer><div class="wrap"><span>L4Dmcp is MIT licensed. It is not made by or affiliated with Valve.</span>
+<span><a href="https://github.com/SolutionsAsService/L4Dmcp">L4Dmcp on GitHub</a> · <a href="https://github.com/SolutionsAsService/L4D2MapGenerator">L4D2MapGenerator</a></span></div></footer>
+</body>
+</html>

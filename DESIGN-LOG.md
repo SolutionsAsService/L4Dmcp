@@ -1,0 +1,39 @@
+# L4Dmcp site: design log (2026-12-13)
+
+**Run:** dada, Lite in effect (the person asked for a quick run), Adaptive mode (public audience), Full run type (new site), cost `lean`.
+**The panel was not real.** No critic agents were convened. Every check below is a script or a measurement in the rendered page. S2 and S3 are not met.
+
+## Traversal plan
+- Brief: a multi-page, Shadw-deployable static site that explains the L4Dmcp MCP server.
+- Pages (multi-page because the site has five distinct topics): Home, Tools, Doom, Compile, Learned, Start, plus 404.
+- Tools: Python build script (`_src/build_site.py`), `_src/check_site.py`, `_src/palette_check.py`, the built-in browser for measurement. No graph tooling used.
+
+## M1 Palette (BREAK from a house palette)
+Source: Doom's own item colours, the yellow, red and blue keycards and green armour. The subject is Doom to L4D2, so the hues come from the thing being converted.
+One hue per section: Tools yellow `#F5C518`, Doom red `#E5392B`, Compile blue `#3B82F6`, Learned green `#3DBE5B`. Zones: a near-black hero ground `#14100E`, a tinted wash per section page, bone `#F3EEE6` body ground.
+Measured by `_src/palette_check.py`: minimum pairwise ΔE76 between hues is 72.8 (need 30); hues on the night ground are 4.46:1 or better (need 3:1); darkened ink on bone is 4.68:1 or better (need 4.5:1); text on night 16.4:1. Meaning is never by hue alone: every card carries a label and a number.
+
+## M2 Landing graphic (Landing rule)
+One composed figure: four keycards, one per section, each with a computed figure and a link, above the path one real level takes (E1M1: wad, vmf, bsp, in-game map). All figures come from `_src/figures.json` and `check_site.py` asserts the pages show them.
+Desktop and phone are separate figures, because one cannot fit both. Recorded choice.
+
+## Measurements (rendered, built-in browser)
+| Check | Result |
+|---|---|
+| 1280x800 hero bounding box | top 255, **bottom 676** (fold 800), no sideways scroll |
+| 375x812 hero, first build | bottom **902**: FAIL (header, title and lede above it) |
+| Fix | lede moved below the figure on phones, shorter figure (viewBox 360x548) |
+| 375x812 hero, after fix | top 214, **bottom 736** (fold 812), no sideways scroll, smallest figure text 12.4 px |
+| Captions on the phone cards | clipped ("the Authoring Tools that w…"): fixed with shorter phone captions, then looked at |
+| Every other page at 375 px | no sideways scroll, text 12.88 px or larger, no standalone target under 44 px |
+| Links, favicon, og:image, figures, tool list | `check_site.py`: all good |
+
+## Deploy files
+Root `vercel.json`, `site/vercel.json`, `fluid.json` (strict route shape), root `index.html` redirect with favicon, root-anchored `.vercelignore`. `check_site.py` fails if any disagree or if a framework marker appears at the root. Canonical and `og:image` use `https://l4dmcp.shadw.app/`. Not deployed.
+
+## Open frontier (resume here)
+- No critic panel was run. Resume with a `full` setting: Krug (five-second test), Debord (claims), Cairo (measurement), Mace (focus visibility).
+- Not measured: touch-pointer taps, focus-visible rings, dark colour scheme for the page body (only the favicon has a dark variant).
+- `og.svg` is an SVG; some social crawlers want PNG.
+- Header nav wraps to two rows on a phone.
+- Hero bytes before first use were not recorded (all assets are tiny, no images).

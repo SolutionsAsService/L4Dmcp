@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What we learned</title>
+<meta name="description" content="The dead ends and the fixes: tools that crash, vbsp limits, lighting, nav meshes.">
+<meta name="theme-color" content="#14100E">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://l4dmcp.shadw.app/learned">
+<meta property="og:type" content="website"><meta property="og:title" content="What we learned"><meta property="og:description" content="The dead ends and the fixes: tools that crash, vbsp limits, lighting, nav meshes.">
+<meta property="og:url" content="https://l4dmcp.shadw.app/learned"><meta property="og:image" content="https://l4dmcp.shadw.app/og.svg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="style.css">
+<style>:root{--accent:var(--learned);--accent-ink:var(--learned-ink);--wash:#DCF2E1}</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar"><div class="in"><a class="brand" href="index.html">L4D<b>mcp</b></a><nav class="main" aria-label="Main"><a href="index.html">Home</a><a href="tools.html">Tools</a><a href="doom.html">Doom</a><a href="compile.html">Compile</a><a href="learned.html" aria-current="page">Learned</a><a href="start.html">Start</a></nav></div></header>
+<div class="band"><div class="wrap"><h1>What we learned</h1><p>The dead ends and the fixes: tools that crash, vbsp limits, lighting, nav meshes.</p></div></div>
+<main class="page" id="main">
+
+<h2>The toolchain</h2>
+<ul>
+<li>The tools that work are app 563, in the game’s <code>bin</code>. The Beta tools (app 223540) crash. The Beta “Win32 Dedicated Server” (app 227040) does not supply the missing DLLs.</li>
+<li>Run the tools from the game’s <code>bin</code> folder with <code>-game &lt;game&gt;\left4dead2</code>. Outputs land beside the VMF.</li>
+<li><code>Cannot build Physics2 data</code> on a clean vbsp run is normal.</li>
+<li>Only one copy of the game can run at a time.</li>
+</ul>
+<h2>Limits that bite</h2>
+<ul>
+<li><b>vbsp’s face limit.</b> <code>Too many t-junctions to fix up … max 65536 indices</code> kills big levels. What helps, in order: floors and ceilings as <code>func_detail</code>; merging neighbouring convex pieces; open-air mode; raising the merge tolerance and dropping tiny pieces.</li>
+<li><b>Leaks.</b> A map that leaks writes no portal file, so vvis fails. Walls, a lid, a base and a perimeter wall seal it.</li>
+<li><b>Steps and jumps.</b> L4D2 steps 18 units and jumps about 40. Scale Doom’s steps by 0.75 and add crate stairs against anything higher.</li>
+</ul>
+<h2>Lighting</h2>
+<p>L4D2 lights are far hotter than Doom’s. A light brightness of 120 to 260 was blinding; 30 to 85 with a fifty-percent distance of 220 and a zero-percent distance of 720 reads well. Big rooms need several lights.</p>
+<h2>Nav meshes</h2>
+<p>Infected and bots need one. The reliable route is a script: stand over a few walkable spots looking straight down, run <code>nav_mark_walkable</code> on each, then <code>nav_generate_incremental</code>, <code>nav_analyze</code> and <code>nav_save</code>. Each console step needs an engine frame, so the script binds numpad <code>+</code> to the next step and you press it until it prints <code>Finished</code>. A handful of seeds flood-fills the rest.</p>
+<h2>Generated maps</h2>
+<ul>
+<li>Dev textures render as flat white tiles. That is expected, not a bug.</li>
+<li><code>left4dead2.exe -dedicated</code> does not start a server on the current build. Use the client with <code>+sv_lan 1 +map &lt;name&gt;</code>.</li>
+<li>The finale needs <code>trigger_finale</code>, a rescue vehicle and Director script. The generated finale tile only has markers and a spawn.</li>
+</ul>
+<p>The full notes, with the evidence for each, are in <a href="https://github.com/SolutionsAsService/L4Dmcp/blob/main/docs/learnings.md">docs/learnings.md</a>.</p>
+
+</main>
+<footer><div class="wrap"><span>L4Dmcp is MIT licensed. It is not made by or affiliated with Valve.</span>
+<span><a href="https://github.com/SolutionsAsService/L4Dmcp">L4Dmcp on GitHub</a> · <a href="https://github.com/SolutionsAsService/L4D2MapGenerator">L4D2MapGenerator</a></span></div></footer>
+</body>
+</html>

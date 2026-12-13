@@ -1,0 +1,430 @@
+#!/usr/bin/env python3
+"""Build the L4Dmcp site into ../site. Plain static output, committed; the host runs no build.
+
+Every figure on the pages comes from figures.json, so check_site.py can prove the pages and the data agree.
+"""
+from __future__ import annotations
+
+import html
+import json
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+OUT = HERE.parent / "site"
+FIG = json.loads((HERE / "figures.json").read_text())
+ADDR = "https://l4dmcp.shadw.app"
+REPO = "https://github.com/SolutionsAsService/L4Dmcp"
+GEN = "https://github.com/SolutionsAsService/L4D2MapGenerator"
+
+# Doom's own item colours: yellow, red and blue keycards, green armour (see palette_check.py)
+HUES = {"tools": "#F5C518", "doom": "#E5392B", "compile": "#3B82F6", "learned": "#3DBE5B"}
+INK = {"tools": "#7A5C00", "doom": "#B3261A", "compile": "#1D4FBF", "learned": "#1E7A34"}
+WASH = {"tools": "#FBF1CC", "doom": "#FAE0DC", "compile": "#DDE8FD", "learned": "#DCF2E1"}
+
+PAGES = [  # file, nav label, category, title, description
+    ("index.html", "Home", None, "L4Dmcp: build Left 4 Dead 2 maps from code", "An MCP server that finds, converts, compiles and runs Left 4 Dead 2 maps, and turns Doom levels into playable L4D2 maps."),
+    ("tools.html", "Tools", "tools", "The nine tools", "Every L4Dmcp tool, what it takes and what it returns."),
+    ("doom.html", "Doom", "doom", "Doom levels in L4D2", "How a Doom WAD becomes an L4D2 map: floors, walls, spawns, enemies, crate stairs, lights and a nav script."),
+    ("compile.html", "Compile", "compile", "Compile and run", "vbsp, vvis and vrad from one call, then the game and its console log."),
+    ("learned.html", "Learned", "learned", "What we learned", "The dead ends and the fixes: tools that crash, vbsp limits, lighting, nav meshes."),
+    ("start.html", "Start", None, "Get started", "Install the Authoring Tools, add the server to your MCP client and build your first map."),
+]
+CAT_OF = {p[0]: p[2] for p in PAGES}
+
+
+def e(s: str) -> str:
+    return html.escape(s, quote=True)
+
+
+def n(x: int) -> str:
+    return f"{x:,}"
+
+
+# ------------------------------------------------------------------ the hero figure
+def keycard(x, y, w, h, cat, kicker, big, small, href, notch=22):
+    hue = HUES[cat]
+    d = f"M{x},{y} h{w-notch} l{notch},{notch} v{h-notch} h{-w} z"
+    return (f'<a href="{href}" class="tile t-{cat}"><path d="{d}" fill="#221C19" stroke="{hue}" stroke-width="4"/>'
+            f'<rect x="{x}" y="{y}" width="{w-notch}" height="10" fill="{hue}"/>'
+            f'<text x="{x+16}" y="{y+40}" class="k" fill="{hue}">{e(kicker)}</text>'
+            f'<text x="{x+16}" y="{y+h*0.66:.0f}" class="big" fill="{hue}">{e(big)}</text>'
+            f'<text x="{x+16}" y="{y+h-18}" class="sm" fill="#F3EEE6">{e(small)}</text></a>')
+
+
+SHORT = {"tools": "MCP tools", "doom": "levels compile", "compile": "one call", "learned": "tools that work"}
+
+
+def hero_svg(mobile: bool) -> str:
+    f = FIG
+    tiles = [
+        ("tools", "TOOLS", str(f["tools"]), "MCP tools, one call each", "tools.html"),
+        ("doom", "DOOM", f"{f['levels_ok']}/{f['levels']}", "Freedoom levels compile", "doom.html"),
+        ("compile", "COMPILE", "3→1", "vbsp, vvis, vrad in one call", "compile.html"),
+        ("learned", "LEARNED", str(f["authoring_app"]), "the Authoring Tools that work", "learned.html"),
+    ]
+    ex = f["e1m1"]
+    if not mobile:
+        w, h, gap, y0 = 272, 190, 24, 12
+        parts = [f'<svg class="hero-fig desk" viewBox="0 0 1200 440" role="img" aria-labelledby="hf-t hf-d" xmlns="http://www.w3.org/2000/svg">'
+                 f'<title id="hf-t">L4Dmcp at a glance</title><desc id="hf-d">Four cards, one per section, above the path one Doom level takes to become a Left 4 Dead 2 map.</desc>']
+        for i, (cat, k, big, small, href) in enumerate(tiles):
+            parts.append(keycard(12 + i * (w + gap), y0, w, h, cat, k, big, small, href))
+        # the path of one level, left to right
+        py = 262
+        parts.append(f'<text x="12" y="{py-14}" class="k" fill="#F3EEE6">ONE LEVEL, END TO END: {e(ex["name"])}</text>')
+        stops = [("doom", f'{ex["name"].lower()}.wad', f'{n(ex["sectors"])} sectors'),
+                 ("doom", f'doom_{ex["name"].lower()}.vmf', f'{n(ex["slabs"])} slabs, {n(ex["walls"])} walls'),
+                 ("compile", f'doom_{ex["name"].lower()}.bsp', "vbsp · vvis · vrad"),
+                 ("learned", f'map doom_{ex["name"].lower()}', f'{ex["enemies"]} infected, {ex["stairs"]} crate stairs')]
+        bw, bh, bg = 262, 96, 38
+        for i, (cat, a, b) in enumerate(stops):
+            x = 12 + i * (bw + bg)
+            hue = HUES[cat]
+            parts.append(f'<rect x="{x}" y="{py}" width="{bw}" height="{bh}" fill="#221C19" stroke="{hue}" stroke-width="3"/>'
+                         f'<text x="{x+14}" y="{py+40}" class="mono" fill="#F3EEE6">{e(a)}</text>'
+                         f'<text x="{x+14}" y="{py+72}" class="sm" fill="{hue}">{e(b)}</text>')
+            if i < 3:
+                parts.append(f'<path d="M{x+bw+6},{py+bh/2} h{bg-16} m-10,-9 l10,9 l-10,9" fill="none" stroke="#F3EEE6" stroke-width="3"/>')
+        parts.append(f'<text x="12" y="410" class="sm" fill="#F3EEE6">doom2vmf reads the level’s own BSP; L4Dmcp compiles it and installs it. Figures are from the real E1M1 build.</text>')
+        parts.append("</svg>")
+        return "".join(parts)
+    # phone: 2 x 2 cards, then the path stacked
+    w, h, gap = 168, 122, 12
+    parts = ['<svg class="hero-fig mob" viewBox="0 0 360 548" role="img" aria-labelledby="hm-t hm-d" xmlns="http://www.w3.org/2000/svg">'
+             '<title id="hm-t">L4Dmcp at a glance</title><desc id="hm-d">Four cards, one per section, above the path one Doom level takes to become a Left 4 Dead 2 map.</desc>']
+    for i, (cat, k, big, small, href) in enumerate(tiles):
+        x, y = 6 + (i % 2) * (w + gap), 6 + (i // 2) * (h + gap)
+        card = keycard(x, y, w, h, cat, k, big, SHORT[cat], href, notch=16)
+        card = card.replace('class="big"', 'class="big m"').replace('class="sm"', 'class="sm m"')
+        parts.append(card)
+    py = 296
+    parts.append(f'<text x="6" y="{py-10}" class="k" fill="#F3EEE6">ONE LEVEL: {e(ex["name"])}</text>')
+    stops = [("doom", f'{ex["name"].lower()}.wad', f'{n(ex["sectors"])} sectors'),
+             ("doom", f'doom_{ex["name"].lower()}.vmf', f'{n(ex["slabs"])} slabs, {n(ex["walls"])} walls'),
+             ("compile", f'doom_{ex["name"].lower()}.bsp', "vbsp · vvis · vrad"),
+             ("learned", f'map doom_{ex["name"].lower()}', f'{ex["enemies"]} infected, {ex["stairs"]} crate stairs')]
+    for i, (cat, a, b) in enumerate(stops):
+        y = py + i * 60
+        hue = HUES[cat]
+        parts.append(f'<rect x="6" y="{y}" width="348" height="50" fill="#221C19" stroke="{hue}" stroke-width="3"/>'
+                     f'<text x="18" y="{y+22}" class="mono m" fill="#F3EEE6">{e(a)}</text>'
+                     f'<text x="18" y="{y+41}" class="sm m" fill="{hue}">{e(b)}</text>')
+        if i < 3:
+            parts.append(f'<path d="M180,{y+52} v6 m-6,-5 l6,5 l6,-5" fill="none" stroke="#F3EEE6" stroke-width="2.5"/>')
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+# ------------------------------------------------------------------ page shell
+CSS = f"""
+:root{{--night:#14100E;--panel:#221C19;--bone:#F3EEE6;--ink:#1A1512;--muted:#5C534B;
+--tools:{HUES['tools']};--doom:{HUES['doom']};--compile:{HUES['compile']};--learned:{HUES['learned']};
+--tools-ink:{INK['tools']};--doom-ink:{INK['doom']};--compile-ink:{INK['compile']};--learned-ink:{INK['learned']};
+--wash:{WASH['tools']};--accent:var(--tools);--accent-ink:var(--tools-ink)}}
+*{{box-sizing:border-box}}
+html{{-webkit-text-size-adjust:100%}}
+body{{margin:0;background:var(--bone);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}}
+a{{color:var(--accent-ink);text-underline-offset:3px}}
+a:focus-visible,button:focus-visible{{outline:3px solid var(--accent-ink);outline-offset:2px}}
+code,pre,.mono{{font-family:ui-monospace,SFMono-Regular,Consolas,Menlo,monospace}}
+code{{background:#E6DFD3;padding:.1em .35em;border-radius:3px;font-size:.92em;overflow-wrap:anywhere}}
+pre{{background:var(--night);color:var(--bone);padding:16px 18px;overflow-x:auto;font-size:14px;line-height:1.55;border-left:6px solid var(--accent);margin:1.2em 0}}
+pre code{{background:none;padding:0;color:inherit;overflow-wrap:normal}}
+.skip{{position:absolute;left:-999px;top:0;background:var(--bone);color:var(--ink);padding:12px 16px;z-index:10}}
+.skip:focus{{left:8px;top:8px}}
+header.bar{{background:var(--night);position:sticky;top:0;z-index:5;border-bottom:4px solid var(--accent)}}
+.bar .in{{max-width:1180px;margin:0 auto;padding:0 16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:56px}}
+.brand{{color:var(--bone);font:900 22px/1 "Arial Black",Impact,system-ui,sans-serif;letter-spacing:.02em;text-decoration:none;padding:12px 8px 12px 0;min-height:44px;display:inline-flex;align-items:center}}
+.brand b{{color:var(--tools)}}
+nav.main{{display:flex;flex-wrap:wrap;gap:2px;margin-left:auto}}
+nav.main a{{color:var(--bone);text-decoration:none;padding:10px 12px;min-height:44px;display:inline-flex;align-items:center;font-size:15px;border-bottom:4px solid transparent}}
+nav.main a[aria-current=page]{{border-bottom-color:var(--accent);font-weight:700}}
+nav.main a:hover{{background:#2d2521}}
+.hero{{background:var(--night);color:var(--bone);padding:20px 0 28px}}
+.wrap{{max-width:1180px;margin:0 auto;padding:0 16px}}
+.hero h1{{font:900 clamp(34px,6vw,60px)/1 "Arial Black",Impact,system-ui,sans-serif;margin:0 0 8px;letter-spacing:.01em}}
+.hero h1 em{{font-style:normal;color:var(--tools)}}
+.hero p.lede{{margin:0 0 16px;max-width:60ch;font-size:clamp(16px,2.2vw,19px);color:#E6DFD3}}
+.hero-fig{{display:block;width:100%;height:auto}}
+.hero-fig .k{{font:700 15px/1 system-ui,sans-serif;letter-spacing:.14em}}
+.hero-fig .big{{font:900 64px/1 "Arial Black",Impact,system-ui,sans-serif}}
+.hero-fig .sm{{font:600 16px/1.2 system-ui,sans-serif}}
+.hero-fig .mono{{font:600 19px/1 ui-monospace,Consolas,monospace}}
+.hero-fig .big.m{{font-size:48px}} .hero-fig .sm.m{{font-size:13px}} .hero-fig .mono.m{{font-size:14.5px}}
+.hero-fig a:focus-visible .tile,.hero-fig a:focus-visible{{outline:3px solid var(--bone)}}
+.hero-fig a:hover path{{fill:#2d2521}}
+.mob{{display:none}}
+.hero .wrap{{display:flex;flex-direction:column}}
+@media (max-width:760px){{.desk{{display:none}}.mob{{display:block}}.hero{{padding-top:14px}}.hero p.lede{{order:3;margin:14px 0 0}}.hero h1{{margin-bottom:10px}}}}
+main.page{{max-width:820px;margin:0 auto;padding:28px 16px 56px}}
+.band{{background:var(--wash);border-bottom:4px solid var(--accent)}}
+.band .wrap{{padding-top:32px;padding-bottom:24px}}
+.band h1{{font:900 clamp(30px,5vw,46px)/1.05 "Arial Black",Impact,system-ui,sans-serif;margin:0 0 8px}}
+.band p{{margin:0;max-width:62ch;font-size:18px}}
+h2{{font:800 24px/1.2 system-ui,sans-serif;margin:2em 0 .5em;border-top:3px solid var(--accent);padding-top:14px}}
+h3{{font:700 18px/1.3 system-ui,sans-serif;margin:1.4em 0 .3em}}
+table{{border-collapse:collapse;width:100%;font-size:15.5px;margin:1em 0}}
+th,td{{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid #CFC6B8}}
+th{{background:#E6DFD3;font-size:14px}}
+.tw{{overflow-x:auto;-webkit-overflow-scrolling:touch}}
+.note{{border-left:6px solid var(--accent);background:#fff;padding:10px 16px;margin:1.2em 0}}
+.pill{{display:inline-block;padding:2px 10px;font-size:13px;font-weight:700;border:2px solid var(--accent-ink);color:var(--accent-ink)}}
+.cards{{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:1.4em 0}}
+.card{{display:block;background:#fff;border-top:8px solid var(--c);padding:14px 16px 16px;text-decoration:none;color:var(--ink);min-height:44px}}
+.card b{{display:block;font-size:19px;color:var(--ci);margin-bottom:4px}}
+.card:hover{{background:#FBF8F2}}
+footer{{background:var(--night);color:#D9D0C3;padding:28px 0;font-size:15px}}
+footer a{{color:#F5C518}}
+footer .wrap{{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between}}
+footer a{{min-height:44px;display:inline-flex;align-items:center}}
+@media (max-width:600px){{body{{font-size:17px}}main.page{{padding-top:20px}}th,td{{padding:8px 6px}}}}
+@media (prefers-reduced-motion:no-preference){{.card{{transition:background .15s}}}}
+"""
+
+FAVICON = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<style>.c{{fill:#14100E}}.n{{fill:#F5C518}}.b1{{fill:#E5392B}}.b2{{fill:#3B82F6}}.b3{{fill:#3DBE5B}}
+@media (prefers-color-scheme:dark){{.c{{fill:#F3EEE6}}}}</style>
+<path class="c" d="M6 6h38l14 14v38H6z"/>
+<rect class="n" x="6" y="6" width="38" height="9"/>
+<rect class="b1" x="14" y="26" width="10" height="26"/><rect class="b2" x="27" y="34" width="10" height="18"/><rect class="b3" x="40" y="42" width="10" height="10"/>
+</svg>
+"""
+
+
+def shell(file: str, title: str, desc: str, cat: str | None, body: str, hero: str | None = None) -> str:
+    accent = cat or "tools"
+    style_vars = (f":root{{--accent:var(--{accent});--accent-ink:var(--{accent}-ink);--wash:{WASH[accent]}}}")
+    nav = "".join(f'<a href="{f}"{" aria-current=\"page\"" if f == file else ""}>{e(lbl)}</a>' for f, lbl, *_ in PAGES)
+    canon = ADDR + "/" + ("" if file == "index.html" else file[:-5])
+    ogt = e(title)
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{e(title if file != 'index.html' else 'L4Dmcp: build Left 4 Dead 2 maps from code')}</title>
+<meta name="description" content="{e(desc)}">
+<meta name="theme-color" content="#14100E">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="{canon}">
+<meta property="og:type" content="website"><meta property="og:title" content="{ogt}"><meta property="og:description" content="{e(desc)}">
+<meta property="og:url" content="{canon}"><meta property="og:image" content="{ADDR}/og.svg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="style.css">
+<style>{style_vars}</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar"><div class="in"><a class="brand" href="index.html">L4D<b>mcp</b></a><nav class="main" aria-label="Main">{nav}</nav></div></header>
+{hero if hero else f'<div class="band"><div class="wrap"><h1>{e(title)}</h1><p>{e(desc)}</p></div></div>'}
+<main class="page" id="main">
+{body}
+</main>
+<footer><div class="wrap"><span>L4Dmcp is MIT licensed. It is not made by or affiliated with Valve.</span>
+<span><a href="{REPO}">L4Dmcp on GitHub</a> · <a href="{GEN}">L4D2MapGenerator</a></span></div></footer>
+</body>
+</html>
+"""
+
+
+# ------------------------------------------------------------------ pages
+def page_index() -> str:
+    f = FIG
+    hero = f"""<section class="hero"><div class="wrap">
+<h1>L4D<em>mcp</em></h1>
+<p class="lede">Build Left 4 Dead 2 maps from code. Find the game, compile with vbsp, vvis and vrad, run it, read the log, and turn Doom levels into playable L4D2 maps.</p>
+{hero_svg(False)}{hero_svg(True)}
+</div></section>"""
+    body = f"""
+<h2>What it is</h2>
+<p>L4Dmcp is a Model Context Protocol server for modding Left 4 Dead 2 maps. An AI assistant, or any MCP client, can call its nine tools to do what used to take a day of dead ends: find the install, check the compile tools, build a map, load it in the game and read what the engine thought of it.</p>
+<p>It grew out of getting a procedurally generated campaign map to compile and run in the real game, then pointing the same pipeline at Doom. It has no dependencies beyond Python and runs over standard input and output.</p>
+<h2>Where to go</h2>
+<div class="cards">
+<a class="card" style="--c:var(--tools);--ci:var(--tools-ink)" href="tools.html"><b>Tools</b>The nine tools, their inputs and what they return.</a>
+<a class="card" style="--c:var(--doom);--ci:var(--doom-ink)" href="doom.html"><b>Doom</b>How a WAD becomes a map, and how {f['levels_ok']} of {f['levels']} Freedoom levels compiled.</a>
+<a class="card" style="--c:var(--compile);--ci:var(--compile-ink)" href="compile.html"><b>Compile</b>One call from a VMF to a map you can load.</a>
+<a class="card" style="--c:var(--learned);--ci:var(--learned-ink)" href="learned.html"><b>Learned</b>The tools that crash, the limits that bite, and the fixes.</a>
+</div>
+<h2>What is proven, and what is not</h2>
+<p>Proven on one Windows machine with the Steam build of L4D2: the generated corridor map compiled, loaded and could be walked end to end; the Doom E1M1 level compiled, loaded and was lit and viewed in game; and {f['levels_ok']} of {f['levels']} Freedoom levels passed vbsp and vvis without a leak.</p>
+<p>Not yet proven in a running game: the nav-mesh script, infected movement and the crate stairs against high ledges. The site says so on the pages that depend on them.</p>
+<p><a href="start.html">Get started →</a></p>
+"""
+    return shell("index.html", "L4Dmcp: build Left 4 Dead 2 maps from code", PAGES[0][4], None, body, hero)
+
+
+def page_tools() -> str:
+    rows = [
+        ("l4d_find_install", "game_dir?", "Where L4D2 is, whether vbsp, vvis, vrad and hammer are present, and a warning if only the 2017 Beta tools are found."),
+        ("l4d_validate_vmf", "vmf", "Spawn, finale, duplicate ids and materials, with no game needed. Flags a map that can never end."),
+        ("l4d_compile_map", "vmf, install?, fast?, final?, skip_vis?, skip_rad?, name?", "Runs vbsp, vvis and vrad, reports each exit code, flagged lines and leaks, and copies the .bsp into the game’s maps folder."),
+        ("l4d_run_map", "map_name, seconds?, windowed?", "Launches the game on the map, waits, closes it and returns the interesting console lines. Opens a real window on your desktop."),
+        ("l4d_read_console_log", "lines?, all_lines?", "Reads console.log (the game writes it with -condebug) and filters out the noise."),
+        ("l4d_generate_map", "generator_dir, outfile, tilesdir?, tilecount?, seed?", "Runs L4D2MapGenerator to make a procedural campaign map and its nav script."),
+        ("l4d_doom_levels", "wad", "Lists the levels in a Doom, Doom II or Freedoom WAD and whether it has the BSP nodes the converter needs."),
+        ("l4d_doom_to_vmf", "wad, outfile, level?, sky?, theme?, scale?, brightness?, nav_cfg?", "Converts one level to a VMF with spawns, items, infected, crate stairs and lights."),
+        ("l4d_doom_build", "wad, level?, name?, brightness?, theme?, final?", "Level to playable map in one call, falling back to open-air and simplified geometry when vbsp refuses."),
+    ]
+    tr = "".join(f"<tr><td><code>{a}</code></td><td>{e(b)}</td><td>{e(c)}</td></tr>" for a, b, c in rows)
+    body = f"""
+<p>All nine tools take and return JSON over the standard MCP protocol. A <code>?</code> marks an optional input. Paths are Windows or POSIX paths on the machine that runs the server.</p>
+<div class="tw"><table><thead><tr><th>Tool</th><th>Inputs</th><th>What you get</th></tr></thead><tbody>{tr}</tbody></table></div>
+<div class="note"><b>Two tools touch the outside world.</b> <code>l4d_compile_map</code> and <code>l4d_doom_build</code> write the compiled map into the game’s <code>left4dead2/maps</code> folder, and <code>l4d_doom_build</code> also writes a nav script into <code>left4dead2/cfg</code>. <code>l4d_run_map</code> starts the game. Nothing else leaves the folders you name.</div>
+<h2>Calling them</h2>
+<p>From any MCP client the call is an ordinary <code>tools/call</code>. The server answers with one text block of JSON:</p>
+<pre><code>{{"name": "l4d_doom_build",
+ "arguments": {{"wad": "H:/L4D2-sources/freedoom/levels/e1m1.wad"}}}}</code></pre>
+<p>The result names the mode that worked (<code>indoor</code>, <code>open-air</code> or <code>open-air, simplified</code>), the installed map, and the console command to load it.</p>
+"""
+    return shell("tools.html", PAGES[1][3], PAGES[1][4], "tools", body)
+
+
+def page_doom() -> str:
+    f = FIG
+    ex = f["e1m1"]
+    body = f"""
+<h2>How a WAD becomes a map</h2>
+<p>A Doom level is a flat plan: vertices, lines, sectors with a floor and ceiling height. The converter reads the level’s own BSP tree, where every leaf is already a convex polygon, clips each leaf by the lines that bound it, and extrudes the result into Source brushes.</p>
+<ol>
+<li><b>Floors and ceilings.</b> One slab per polygon, merged with neighbours of the same height and material while they stay convex. They are <code>func_detail</code>, which keeps visibility cheap.</li>
+<li><b>Walls.</b> Every one-sided line becomes a slab pushed outward, chained where lines run straight on.</li>
+<li><b>Seal.</b> A base under everything, a lid over everything, and a perimeter wall, so a gap in a thin Doom wall opens into a sealed pocket and not a leak.</li>
+<li><b>Heights.</b> Doom’s 24-unit steps are scaled to L4D2’s 18, and every room gets at least 112 units of headroom. A closed Doom door becomes an open doorway.</li>
+</ol>
+<h2>What it adds for the game</h2>
+<ul>
+<li><b>Spawns.</b> Player 1 is <code>info_player_start</code>. Four ordered <code>info_survivor_position</code> sit around it, Doom’s deathmatch starts add more, and an <code>info_director</code> is placed.</li>
+<li><b>Items.</b> Shotguns, rifles, medkits, pills, pipe bombs and the chainsaw become L4D2 item spawns.</li>
+<li><b>Enemies.</b> Weak monsters become <code>infected</code>, which wait and give chase once they see you. Big ones become director-spawned specials and tanks.</li>
+<li><b>Crate stairs.</b> Doom has no jump and L4D2 jumps about 40 units, so any ledge higher than that gets a stair of crates on its low side, each step at most 34 high.</li>
+<li><b>Lights.</b> One light per room, more in big rooms, dim with a falloff, green over damaging floors and blinking where Doom blinked. The first version was blinding.</li>
+<li><b>Materials.</b> Each Doom flat and wall texture maps to one of several retail L4D2 concrete, metal and brick materials, always the same one.</li>
+</ul>
+<h2>E1M1, measured</h2>
+<div class="tw"><table><tbody>
+<tr><th>Sectors in the level</th><td>{n(ex['sectors'])}</td></tr>
+<tr><th>Floor and ceiling slabs</th><td>{n(ex['slabs'])}</td></tr>
+<tr><th>Wall slabs</th><td>{n(ex['walls'])}</td></tr>
+<tr><th>Crate stairs</th><td>{ex['stairs']}</td></tr>
+<tr><th>Infected and special spawns</th><td>{ex['enemies']}</td></tr>
+<tr><th>Item spawns</th><td>{ex['items']}</td></tr>
+<tr><th>Lights</th><td>{ex['lights']}</td></tr>
+</tbody></table></div>
+<h2>All {f['levels']} Freedoom levels</h2>
+<p>Each level ran through the converter, vbsp and vvis, with no leak allowed. The converter tries indoor first, then open-air (no ceilings, a sky brush and a sun), then open-air with simpler geometry, because vbsp stops at about 65,000 t-junction indices.</p>
+<div class="tw"><table><thead><tr><th>Mode that worked</th><th>Levels</th><th>Which</th></tr></thead><tbody>
+<tr><td>Indoor</td><td>{f['indoor']}</td><td>Everything else</td></tr>
+<tr><td>Open-air</td><td>{f['open_air']}</td><td>{e(', '.join(f['open_air_levels']))}</td></tr>
+<tr><td>Open-air, simplified</td><td>{f['simplified']}</td><td>{e(', '.join(f['simplified_levels']))}</td></tr>
+</tbody></table></div>
+<div class="note"><b>Not yet proven in game.</b> The nav script, infected movement and the crate stairs have not been run in a live game. Without a nav mesh the infected stand still. Doors, lifts and crushers are not simulated.</div>
+<h2>Try it</h2>
+<pre><code>python doom2vmf.py freedoom/levels/e1m1.wad e1m1.vmf --level E1M1 --nav-cfg e1m1_nav.cfg
+python doom2vmf.py freedoom/levels/map10.wad map10.vmf --sky</code></pre>
+<p>Or call <code>l4d_doom_build</code> and let it pick the mode. The converter lives in <a href="{GEN}">L4D2MapGenerator</a> and is vendored into L4Dmcp. Freedoom’s levels are under a modified BSD license.</p>
+"""
+    return shell("doom.html", PAGES[2][3], PAGES[2][4], "doom", body)
+
+
+def page_compile() -> str:
+    body = f"""
+<h2>One call</h2>
+<p><code>l4d_compile_map</code> runs the three Source compile tools from the game’s own <code>bin</code> folder, in order, and stops at the first failure. Each stage reports its exit code, how long it took, the lines that matter and whether the map leaked.</p>
+<ol>
+<li><b>vbsp</b> turns the VMF into a BSP. A line reading <code>**** leaked ****</code> means the map is not sealed.</li>
+<li><b>vvis</b> works out what can see what. With a leak it has nothing to read.</li>
+<li><b>vrad</b> bakes the lighting. <code>-fast</code> is the default; <code>-final</code> is slower and prettier.</li>
+</ol>
+<p>On success the BSP is copied into <code>left4dead2/maps</code> and the result carries the map name, so <code>map &lt;name&gt;</code> loads it.</p>
+<pre><code>{{"name": "l4d_compile_map",
+ "arguments": {{"vmf": "C:/maps/corridor.vmf", "name": "gen_corridor"}}}}</code></pre>
+<h2>Run and read</h2>
+<p><code>l4d_run_map</code> starts the game on the map with <code>-condebug</code>, waits, closes it and returns the console lines worth reading. A map that loaded shows <code>Host_NewGame on map</code>. If the game is already open the second launch is refused, so type <code>map &lt;name&gt;</code> into the running console instead.</p>
+<p><code>l4d_read_console_log</code> reads the same file at any time, filtered to errors and map events. The noise it hides is real: script performance warnings, missing fonts and cheat-variable complaints.</p>
+<h2>Before the first compile</h2>
+<p>You need the <b>Left 4 Dead 2 Authoring Tools</b> (Steam app {FIG['authoring_app']}) installed on the same Steam library as the game. They put <code>vbsp.exe</code>, <code>vvis.exe</code>, <code>vrad.exe</code> and Hammer into the game’s <code>bin</code> folder. <code>l4d_find_install</code> checks all of this and tells you what is missing.</p>
+<div class="note"><b>The Beta tools do not work.</b> The older “Left 4 Dead 2 Beta Authoring Tools” (app {FIG['beta_app']}) install a 2017 <code>vbsp.exe</code> with no engine DLLs. It exits with a missing-DLL error on its own and crashes on start when given the current game’s DLLs.</div>
+"""
+    return shell("compile.html", PAGES[3][3], PAGES[3][4], "compile", body)
+
+
+def page_learned() -> str:
+    body = f"""
+<h2>The toolchain</h2>
+<ul>
+<li>The tools that work are app {FIG['authoring_app']}, in the game’s <code>bin</code>. The Beta tools (app {FIG['beta_app']}) crash. The Beta “Win32 Dedicated Server” (app {FIG['beta_server_app']}) does not supply the missing DLLs.</li>
+<li>Run the tools from the game’s <code>bin</code> folder with <code>-game &lt;game&gt;\\left4dead2</code>. Outputs land beside the VMF.</li>
+<li><code>Cannot build Physics2 data</code> on a clean vbsp run is normal.</li>
+<li>Only one copy of the game can run at a time.</li>
+</ul>
+<h2>Limits that bite</h2>
+<ul>
+<li><b>vbsp’s face limit.</b> <code>Too many t-junctions to fix up … max 65536 indices</code> kills big levels. What helps, in order: floors and ceilings as <code>func_detail</code>; merging neighbouring convex pieces; open-air mode; raising the merge tolerance and dropping tiny pieces.</li>
+<li><b>Leaks.</b> A map that leaks writes no portal file, so vvis fails. Walls, a lid, a base and a perimeter wall seal it.</li>
+<li><b>Steps and jumps.</b> L4D2 steps 18 units and jumps about 40. Scale Doom’s steps by 0.75 and add crate stairs against anything higher.</li>
+</ul>
+<h2>Lighting</h2>
+<p>L4D2 lights are far hotter than Doom’s. A light brightness of 120 to 260 was blinding; 30 to 85 with a fifty-percent distance of 220 and a zero-percent distance of 720 reads well. Big rooms need several lights.</p>
+<h2>Nav meshes</h2>
+<p>Infected and bots need one. The reliable route is a script: stand over a few walkable spots looking straight down, run <code>nav_mark_walkable</code> on each, then <code>nav_generate_incremental</code>, <code>nav_analyze</code> and <code>nav_save</code>. Each console step needs an engine frame, so the script binds numpad <code>+</code> to the next step and you press it until it prints <code>Finished</code>. A handful of seeds flood-fills the rest.</p>
+<h2>Generated maps</h2>
+<ul>
+<li>Dev textures render as flat white tiles. That is expected, not a bug.</li>
+<li><code>left4dead2.exe -dedicated</code> does not start a server on the current build. Use the client with <code>+sv_lan 1 +map &lt;name&gt;</code>.</li>
+<li>The finale needs <code>trigger_finale</code>, a rescue vehicle and Director script. The generated finale tile only has markers and a spawn.</li>
+</ul>
+<p>The full notes, with the evidence for each, are in <a href="{REPO}/blob/main/docs/learnings.md">docs/learnings.md</a>.</p>
+"""
+    return shell("learned.html", PAGES[4][3], PAGES[4][4], "learned", body)
+
+
+def page_start() -> str:
+    body = f"""
+<h2>1. Install the tools</h2>
+<p>On Steam, install <b>Left 4 Dead 2</b> and then <b>Left 4 Dead 2 Authoring Tools</b> (<code>steam://install/{FIG['authoring_app']}</code>) on the <i>same library drive</i>. If that drive is nearly full the install is refused, so make room first.</p>
+<h2>2. Get the server</h2>
+<pre><code>git clone {REPO}.git
+cd L4Dmcp
+python -m unittest discover tests</code></pre>
+<p>It needs Python 3.9 or newer and nothing else. The tests need no game install.</p>
+<h2>3. Add it to your MCP client</h2>
+<pre><code>{{
+  "mcpServers": {{
+    "l4d": {{ "command": "python", "args": ["-m", "l4dmcp.server"], "cwd": "C:/path/to/L4Dmcp" }}
+  }}
+}}</code></pre>
+<p>Set <code>L4D2_DIR</code> if the game lives somewhere Steam’s library list does not show.</p>
+<h2>4. Build something</h2>
+<p>Ask your assistant to run <code>l4d_find_install</code> first. Then try a Doom level: download <a href="https://github.com/freedoom/freedoom">Freedoom</a>, and call <code>l4d_doom_build</code> on <code>levels/e1m1.wad</code>. When it finishes, type the <code>map</code> command it returns into the game’s console.</p>
+<h2>5. Add infected movement</h2>
+<p>In the console: <code>sv_cheats 1</code>, load the map, <code>exec &lt;map&gt;_nav</code>, then press numpad <code>+</code> until it prints <code>Finished</code>.</p>
+"""
+    return shell("start.html", PAGES[5][3], PAGES[5][4], None, body)
+
+
+def page_404() -> str:
+    body = '<p>That page does not exist. <a href="index.html">Back to the start</a>.</p>'
+    return shell("404.html", "Page not found", "That page does not exist.", None, body)
+
+
+def main():
+    OUT.mkdir(exist_ok=True)
+    (OUT / "style.css").write_text(CSS.strip() + "\n")
+    (OUT / "favicon.svg").write_text(FAVICON)
+    (OUT / "og.svg").write_text(
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="#14100E"/>'
+        f'<text x="60" y="220" font-family="Arial Black,Impact,sans-serif" font-size="150" font-weight="900" fill="#F3EEE6">L4D<tspan fill="#F5C518">mcp</tspan></text>'
+        f'<text x="64" y="300" font-family="system-ui,sans-serif" font-size="38" fill="#E6DFD3">Build Left 4 Dead 2 maps from code</text>'
+        + "".join(f'<rect x="{64+i*270}" y="380" width="250" height="170" fill="#221C19" stroke="{h}" stroke-width="6"/><rect x="{64+i*270}" y="380" width="250" height="14" fill="{h}"/>' for i, h in enumerate(HUES.values()))
+        + "</svg>")
+    (OUT / "vercel.json").write_text(json.dumps({"framework": None, "installCommand": "", "buildCommand": "", "outputDirectory": ".", "cleanUrls": True, "fluid": True}, indent=2) + "\n")
+    builders = {"index.html": page_index, "tools.html": page_tools, "doom.html": page_doom, "compile.html": page_compile,
+                "learned.html": page_learned, "start.html": page_start, "404.html": page_404}
+    for name, fn in builders.items():
+        (OUT / name).write_text(fn())
+    print("wrote", len(builders), "pages to", OUT)
+
+
+if __name__ == "__main__":
+    main()
