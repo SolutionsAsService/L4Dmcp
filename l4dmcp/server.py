@@ -12,6 +12,7 @@ PROTOCOL = "2024-11-05"
 S = lambda **props: {"type": "object", "properties": props}  # noqa: E731
 STR = lambda d: {"type": "string", "description": d}  # noqa: E731
 INT = lambda d: {"type": "integer", "description": d}  # noqa: E731
+NUM = lambda d: {"type": "number", "description": d}  # noqa: E731
 BOOL = lambda d: {"type": "boolean", "description": d}  # noqa: E731
 
 TOOLS = {
@@ -59,6 +60,33 @@ TOOLS = {
          "required": ["generator_dir", "outfile"]},
         lambda a: l4d.generate_map(a["generator_dir"], a.get("tilesdir", "tiles/corridor"), a.get("tilecount", 12),
                                    a.get("seed", 42), a["outfile"], a.get("no_rotate", False), a.get("cfgfile")),
+    ),
+    "l4d_doom_levels": (
+        "List the levels in a Doom, Doom II or Freedoom WAD (vanilla format with BSP nodes).",
+        {**S(wad=STR("Path to the .wad")), "required": ["wad"]},
+        lambda a: l4d.doom_levels(a["wad"]),
+    ),
+    "l4d_doom_to_vmf": (
+        "Convert one Doom level to a Source .vmf for L4D2: floors, ceilings and walls from the BSP, retail materials, "
+        "survivor spawns, item spawns, infected, crate stairs against ledges too high to jump, and an optional nav-mesh script.",
+        {**S(wad=STR("Path to the .wad"), outfile=STR("Output .vmf"), level=STR("E1M1, MAP01 and so on (default: the first)"),
+             sky=BOOL("Open air: no ceilings, a sky brush and a sun. Halves the brushes, for big levels"),
+             theme=STR("concrete (retail materials, default) or dev"), scale=NUM("Horizontal scale, default 1.5"),
+             brightness=NUM("Light multiplier, default 1"), nav_cfg=STR("Where to write the nav-mesh script")),
+         "required": ["wad", "outfile"]},
+        lambda a: l4d.doom_to_vmf(a["wad"], a["outfile"], a.get("level"), a.get("sky", False), a.get("theme", "concrete"),
+                                  a.get("scale", 1.5), a.get("brightness", 1.0), nav_cfg=a.get("nav_cfg")),
+    ),
+    "l4d_doom_build": (
+        "One call from a Doom level to a playable L4D2 map: convert, compile with vbsp/vvis/vrad (falling back to open-air "
+        "and simplified geometry when the level is too big), install the .bsp and the nav script. Returns the console command to load it.",
+        {**S(wad=STR("Path to the .wad"), level=STR("E1M1, MAP01 and so on (default: the first)"),
+             name=STR("Installed map name (default doom_<level>)"), workdir=STR("Folder for the intermediate files (default: _build next to the wad)"),
+             brightness=NUM("Light multiplier, default 1"), theme=STR("concrete or dev"), final=BOOL("vrad -final"),
+             game_dir=STR("Override the game folder")),
+         "required": ["wad"]},
+        lambda a: l4d.doom_build(a["wad"], a.get("level"), a.get("name"), a.get("workdir"), a.get("game_dir"),
+                                 a.get("brightness", 1.0), a.get("theme", "concrete"), True, a.get("final", False)),
     ),
 }
 

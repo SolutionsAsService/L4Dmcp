@@ -249,3 +249,64 @@ def generate_map(generator_dir: str, tilesdir: str = "tiles/corridor", tilecount
     p = subprocess.run(args, cwd=gen, capture_output=True, text=True, errors="replace")
     return {"ok": p.returncode == 0 and Path(outfile).exists(), "outfile": str(Path(outfile).resolve()),
             "log": (p.stdout + p.stderr).strip().splitlines()[-8:]}
+
+
+# ---------------------------------------------------------------- Doom levels
+def doom_levels(wad: str) -> dict:
+    """List the levels in a Doom, Doom II or Freedoom WAD and whether each has BSP nodes (needed to convert)."""
+    import struct
+    d = Path(wad).read_bytes()
+    kind, n, off = struct.unpack("<4sii", d[:12])
+    names = [struct.unpack("<ii8s", d[off + 16 * i:off + 16 * i + 16])[2].rstrip(b"\0").decode("ascii", "replace").upper() for i in range(n)]
+    levels = [nm for nm in names if re.fullmatch(r"E\dM\d|MAP\d\d", nm)]
+    return {"wad": str(wad), "type": kind.decode(), "levels": levels, "has_nodes": "NODES" in names}
+
+
+def doom_to_vmf(wad: str, outfile: str, level: str | None = None, sky: bool = False, theme: str = "concrete",
+                scale: float = 1.5, brightness: float = 1.0, headroom: float = 112, merge_tol: float = 0.002,
+                min_area: float = 0.0, climb_help: bool = True, enemies: bool = True, nav_cfg: str | None = None,
+                nav_seeds: int = 10) -> dict:
+    """Convert a Doom level to a Source .vmf (see l4dmcp/doom2vmf.py for what it does)."""
+    from . import doom2vmf
+
+    lv = doom2vmf.Level(Path(wad).read_bytes(), level)
+    info = doom2vmf.convert(lv, outfile, scale, 0.75, headroom, theme, 900, 24, True, True, sky, True, brightness, climb_help,
+                            merge_tol, min_area, enemies, nav_cfg, nav_seeds)
+    info["vmf"] = str(Path(outfile).resolve())
+    return info
+
+
+def doom_build(wad: str, level: str | None = None, name: str | None = None, workdir: str | None = None,
+               game_dir: str | None = None, brightness: float = 1.0, theme: str = "concrete", install_nav_cfg: bool = True,
+               final: bool = False) -> dict:
+    """Convert a Doom level and compile it for L4D2. Tries indoor, then open-air, then open-air simplified, until
+    vbsp accepts it (big levels exceed vbsp's t-junction limit). Installs the map and its nav script."""
+    inst = find_install(game_dir)
+    if not inst.get("found") or not inst["tools_ready"]:
+        return {"ok": False, "error": "L4D2 or its Authoring Tools not found", "detail": inst}
+    lvl = level or doom_levels(wad)["levels"][0]
+    mapname = name or ("doom_" + lvl.lower())
+    work = Path(workdir or (Path(wad).resolve().parent / "_build"))
+    work.mkdir(parents=True, exist_ok=True)
+    attempts = [("indoor", dict(sky=False)),
+                ("open-air", dict(sky=True)),
+                ("open-air, simplified", dict(sky=True, merge_tol=0.03, min_area=900.0))]
+    tried = []
+    for label, opts in attempts:
+        vmf = work / f"{mapname}.vmf"
+        nav = work / f"{mapname}_nav.cfg"
+        info = doom_to_vmf(wad, str(vmf), lvl, theme=theme, brightness=brightness, nav_cfg=str(nav), **opts)
+        res = compile_map(str(vmf), install=True, fast=True, final=final, name=mapname, game_dir=game_dir)
+        vb = res["stages"].get("vbsp", {})
+        tried.append({"mode": label, "ok": res["ok"], "vbsp_exit": vb.get("exit")})
+        if res["ok"] and not vb.get("leak"):
+            out = {"ok": True, "mode": label, "map_name": mapname, "installed": res.get("installed"), "convert": info,
+                   "attempts": tried, "load": f"map {mapname}"}
+            if install_nav_cfg:
+                dest = Path(inst["cfg_dir"]) / f"{mapname}_nav.cfg"
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(nav, dest)
+                out["nav_script"] = str(dest)
+                out["nav_howto"] = f"In the console: sv_cheats 1, map {mapname}, exec {mapname}_nav, then press numpad + until it prints Finished"
+            return out
+    return {"ok": False, "error": "vbsp rejected every mode", "attempts": tried}

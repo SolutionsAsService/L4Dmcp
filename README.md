@@ -12,6 +12,9 @@ An MCP server for modding Left 4 Dead 2 maps, built from what we learned getting
 | `l4d_run_map` | Launches the game on a map for N seconds and returns the interesting console lines |
 | `l4d_read_console_log` | Reads `console.log` filtered to errors and map events |
 | `l4d_generate_map` | Runs [L4D2MapGenerator](https://github.com/SolutionsAsService/L4D2MapGenerator) to produce a `.vmf` |
+| `l4d_doom_levels` | Lists the levels in a Doom, Doom II or Freedoom `.wad` |
+| `l4d_doom_to_vmf` | Converts one Doom level to a `.vmf`: BSP floors and walls, retail materials, survivor and item spawns, infected, crate stairs, nav script |
+| `l4d_doom_build` | Doom level to playable L4D2 map in one call: convert, compile, fall back to open-air and simplified geometry when vbsp refuses, install the `.bsp` and nav script |
 
 `l4d_run_map` opens a real game window on your desktop for the duration.
 

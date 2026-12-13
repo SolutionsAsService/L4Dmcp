@@ -34,3 +34,15 @@ L4D2 needs a nav mesh for infected and bots to work. Generate it in game: `sv_ch
 - Whether every tile set compiles, not only `corridor`.
 - Which retail materials and props can safely replace dev textures.
 - A working `trigger_finale` and rescue vehicle built from generated geometry.
+
+## Doom levels (doom2vmf)
+
+- **Use the BSP, not the sectors.** A Doom level's subsectors are already convex, so floors and ceilings come from walking the NODES tree and clipping each leaf by its own segs. Sectors themselves can be concave with holes.
+- **Seal with slabs.** A base slab under everything, a lid over everything and wall slabs pushed outward from one-sided linedefs. Add a perimeter wall too: a gap in a thin wall then opens into a sealed pocket instead of leaking the whole map.
+- **vbsp has a face limit.** `Too many t-junctions to fix up ... max 65536 indices` kills big levels. What helps, in order: floors and ceilings as `func_detail`; merging neighbouring convex pieces that share a height and material; open-air mode with no ceilings; raising the merge tolerance and dropping tiny pieces. Of 68 Freedoom levels, 59 compile indoors, 7 need open-air and 2 need open-air plus simplifying.
+- **Scale the heights.** Doom's 24-unit steps times 0.75 are L4D2's 18. Give every room at least 112 units of headroom. Closed doors (ceiling at floor) become open doorways.
+- **Ledges.** L4D2 jumps about 40 units, so any higher ledge gets crate stairs on its low side (each step at most 34 high).
+- **Lighting.** L4D2 light entities are far hotter than Doom's light levels. Brightness 30 to 85 with `_fifty_percent_distance 220` and `_zero_percent_distance 720` looks right; the first version at 120 to 260 was blinding. Big sectors need several lights.
+- **Nav mesh from a script.** Stand over a few walkable spots looking straight down (`setpos x y z; setang 90 0 0`), run `nav_mark_walkable` on each, then `nav_generate_incremental`, `nav_analyze`, `nav_save`. Each console step needs an engine frame, so the script binds numpad `+` to the next step. The seeds flood-fill, so ten are enough.
+- **Infected.** Common infected placed directly (`infected`) wait for the survivors and chase once they see them. Specials and tanks go through `info_zombie_spawn` with a `population`. None of them move without a nav mesh.
+- **Only one game at a time.** A second launch shows "Only one instance of the game can be running at one time". If the game is already open, type `map <name>` in its console instead of launching it again.
