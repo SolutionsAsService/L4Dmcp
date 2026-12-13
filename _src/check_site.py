@@ -41,8 +41,10 @@ for p in pages:
     if p.name == "index.html":
         for key in ("levels_ok", "levels", "tools", "authoring_app"):
             need(str(FIG[key]) in t, f"index: missing figure {key}")
-        for key in ("sectors", "slabs", "walls", "enemies", "stairs"):
-            need(f'{FIG["e1m1"][key]:,}' in t, f"index: E1M1 {key} not shown")
+        plan = json.loads((ROOT / "_src" / "plan_e1m1.json").read_text())
+        need(f'{FIG["e1m1"]["sectors"]:,} sectors' in t.replace("SECTORS", "sectors") or f'{FIG["e1m1"]["sectors"]:,}' in t, "index: sector count not shown")
+        need(f'{FIG["nav"]["e1m1"]:,} nav areas' in t.lower(), "index: nav area count not shown")
+        need(f'{len(plan["infected"])} infected' in t and f'{len(plan["seeds"])} nav seeds' in t, "index: plan legend counts drifted from plan_e1m1.json")
     if p.name == "doom.html":
         for k in ("e1m1", "map12"):
             need(f'{FIG["nav"][k]:,}' in t, f"doom: nav area count for {k}")

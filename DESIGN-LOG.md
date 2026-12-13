@@ -47,3 +47,11 @@ Request: more L4D feel, green and red accents, zombie feel. Panel not convened (
 
 ## Nav pass (2026-12-13)
 Site updated for the tenth tool (`l4d_nav_build`) and the nav results; `check_site.py` asserts the tool count against the server and the area counts against `figures.json`. Layout unchanged. Not re-measured in a browser after this text-only change.
+
+## Third pass: less cheese, a real signature visual (2026-12-13)
+Request: the L4D look read as cheesy and cheap (a C); improve the theming. Panel not convened (Lite).
+- **M4 (BREAK):** the hero's generic keycards-and-arrows path is replaced by the real E1M1 floor plan, drawn from the WAD by `_src/make_plan.py` (walls red, infected green, nav seeds blue rings, start in yellow), beside the four section cards. The counts in its legend come from the plan data and are asserted by `check_site.py`.
+- **Removed as cheese:** blood drips, the logo flicker, the noise layer, all-caps navigation and sub-headings. Kept: the dark green ground, the red rule, stencil title type.
+- **Added:** a quiet "Chapter N of 5" kicker on each page, and a red-to-section-colour rule under each banner.
+- Measured after: 1280x800 hero bottom 691 of 800, smallest figure text 14.4 px; 375x812 hero bottom 755 of 812, smallest figure text 12.4 px (a 11.9 px label was found and fixed); no sideways scroll and no text under 12.88 px on any page at 375 px.
+- Open: a screenshot gallery of the maps in the game was not added because the game was not to be run; focus rings and taps still unmeasured.

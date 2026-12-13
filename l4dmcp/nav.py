@@ -117,6 +117,31 @@ def seeds_from_cfg(cfg: str | Path) -> list[tuple[str, str, str]]:
     return re.findall(r"setpos (\S+) (\S+) (\S+);", Path(cfg).read_text())
 
 
+def nav_steps(ch: Channel, seeds: list[tuple[str, str, str]], analyze: bool = True, step_timeout: int = 600) -> list[str]:
+    """Mark the seeds, generate, analyse and save the nav mesh of the map the channel's game is currently in."""
+    steps: list[str] = []
+    if not ch.send(["sv_cheats 1", "z_debug 1", "director_stop", "nb_delete_all", "nav_edit 1"], 30):
+        return ["command channel did not answer"]
+    for x, y, z in seeds:
+        ch.send([f"setpos {x} {y} {z}", "setang 90 0 0"], 30)
+        time.sleep(1.2)
+        ch.send(["nav_mark_walkable"], 30)
+        time.sleep(0.8)
+    steps.append(f"marked {len(seeds)} seeds")
+    mark = len(ch.text())
+    ch.send(["nav_generate_incremental"], 30)
+    done = ch.wait_for(r"Generation complete!", step_timeout, mark)
+    steps.append("generated" if done else "generate: no completion message")
+    if analyze and done:
+        mark = len(ch.text())
+        ch.send(["nav_analyze"], 30)
+        done2 = ch.wait_for(r"(Analysis complete|analysis complete|Finished|saved)", step_timeout, mark)
+        steps.append("analysed" if done2 else "analyze: no completion message")
+        ch.send(["nav_save"], 30)
+        time.sleep(3)
+    return steps
+
+
 def build_nav(map_name: str, seeds: list[tuple[str, str, str]], game_dir: str | None = None, analyze: bool = True,
               windowed: bool = True, load_timeout: int = 180, step_timeout: int = 600,
               keep_open: bool = False) -> dict:
@@ -131,31 +156,12 @@ def build_nav(map_name: str, seeds: list[tuple[str, str, str]], game_dir: str | 
     nav = ch.content / "maps" / f"{map_name}.nav"
     if nav.exists():
         nav.unlink()
-    steps: list[str] = []
     try:
         ch.start()
         if not ch.wait_for(r"Host_NewGame on map", load_timeout):
             return {"ok": False, "error": "the map did not load", "log": ch.text()[-1500:]}
         time.sleep(10)  # let the player spawn and the first frames run
-        if not ch.send(["sv_cheats 1", "z_debug 1", "director_stop", "nb_delete_all", "nav_edit 1"], 30):
-            return {"ok": False, "error": "the game did not run the command channel", "log": ch.text()[-1500:]}
-        for x, y, z in seeds:
-            ch.send([f"setpos {x} {y} {z}", "setang 90 0 0"], 30)
-            time.sleep(1.2)
-            ch.send(["nav_mark_walkable"], 30)
-            time.sleep(0.8)
-        steps.append(f"marked {len(seeds)} seeds")
-        mark = len(ch.text())
-        ch.send(["nav_generate_incremental"], 30)
-        done = ch.wait_for(r"Generation complete!", step_timeout, mark)
-        steps.append("generated" if done else "generate: no completion message")
-        if analyze and done:
-            mark = len(ch.text())
-            ch.send(["nav_analyze"], 30)
-            done2 = ch.wait_for(r"(Analysis complete|analysis complete|Finished|saved)", step_timeout, mark)
-            steps.append("analysed" if done2 else "analyze: no completion message")
-            ch.send(["nav_save"], 30)
-            time.sleep(3)
+        steps = nav_steps(ch, seeds, analyze, step_timeout)
         info = nav_info(nav)
         return {"ok": bool(info.get("areas")), "nav": str(nav), "steps": steps, **info}
     finally:

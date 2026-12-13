@@ -55,63 +55,83 @@ def keycard(x, y, w, h, cat, kicker, big, small, href, notch=22):
 SHORT = {"tools": "MCP tools", "doom": "levels compile", "compile": "one call", "learned": "tools that work"}
 
 
+PLAN = json.loads((HERE / "plan_e1m1.json").read_text())
+
+
+def plan_svg(x0: float, y0: float, w: float, h: float, small: bool) -> str:
+    """The real E1M1 floor plan, fitted into the box: walls red, two-sided lines faint, infected green, nav seeds blue."""
+    ls = PLAN["lines"]
+    xs = [l[0] for l in ls] + [l[2] for l in ls]
+    ys = [l[1] for l in ls] + [l[3] for l in ls]
+    minx, maxx, miny, maxy = min(xs), max(xs), min(ys), max(ys)
+    k = min(w / (maxx - minx), h / (maxy - miny))
+    ox = x0 + (w - (maxx - minx) * k) / 2
+    oy = y0 + (h - (maxy - miny) * k) / 2
+
+    def pt(x, y):
+        return ox + (x - minx) * k, oy + (maxy - y) * k
+
+    solid, thin = [], []
+    for x1, y1, x2, y2, one in ls:
+        a, b = pt(x1, y1), pt(x2, y2)
+        (solid if one else thin).append(f"M{a[0]:.1f},{a[1]:.1f}L{b[0]:.1f},{b[1]:.1f}")
+    r = 3.2 if small else 3.8
+    out = [f'<path d="{"".join(thin)}" stroke="#4B5A43" stroke-width="0.7" fill="none"/>',
+           f'<path d="{"".join(solid)}" stroke="{HUES["doom"]}" stroke-width="{1.3 if small else 1.6}" fill="none" stroke-linecap="round"/>']
+    for x, y in PLAN["infected"]:
+        c = pt(x, y)
+        out.append(f'<circle cx="{c[0]:.1f}" cy="{c[1]:.1f}" r="{r}" fill="{HUES["learned"]}"/>')
+    for x, y in PLAN["seeds"]:
+        c = pt(x, y)
+        out.append(f'<circle cx="{c[0]:.1f}" cy="{c[1]:.1f}" r="{r*2.1:.1f}" fill="none" stroke="{HUES["compile"]}" stroke-width="2"/>')
+    sx, sy = pt(*PLAN["start"][0])
+    out.append(f'<path d="M{sx:.1f},{sy-r*2.6:.1f} l{r*2.2:.1f},{r*4.4:.1f} h{-r*4.4:.1f}z" fill="{HUES["tools"]}"/>')
+    return "".join(out)
+
+
+
+
 def hero_svg(mobile: bool) -> str:
     f = FIG
+    ex = f["e1m1"]
     tiles = [
         ("tools", "TOOLS", str(f["tools"]), "MCP tools, one call each", "tools.html"),
         ("doom", "DOOM", f"{f['levels_ok']}/{f['levels']}", "Freedoom levels compile", "doom.html"),
         ("compile", "COMPILE", "3→1", "vbsp, vvis, vrad in one call", "compile.html"),
         ("learned", "LEARNED", str(f["authoring_app"]), "the Authoring Tools that work", "learned.html"),
     ]
-    ex = f["e1m1"]
+    legend = [("doom", "walls"), ("learned", f"{len(PLAN['infected'])} infected"), ("compile", f"{len(PLAN['seeds'])} nav seeds"), ("tools", "start")]
+    cap = f"E1M1 as built: {n(ex['sectors'])} sectors, {n(f['nav']['e1m1'])} nav areas"
     if not mobile:
-        w, h, gap, y0 = 272, 190, 24, 12
-        parts = [f'<svg class="hero-fig desk" viewBox="0 0 1200 440" role="img" aria-labelledby="hf-t hf-d" xmlns="http://www.w3.org/2000/svg">'
-                 f'<title id="hf-t">L4Dmcp at a glance</title><desc id="hf-d">Four cards, one per section, above the path one Doom level takes to become a Left 4 Dead 2 map.</desc>']
-        for i, (cat, k, big, small, href) in enumerate(tiles):
-            parts.append(keycard(12 + i * (w + gap), y0, w, h, cat, k, big, small, href))
-        # the path of one level, left to right
-        py = 262
-        parts.append(f'<text x="12" y="{py-14}" class="k" fill="#F3EEE6">ONE LEVEL, END TO END: {e(ex["name"])}</text>')
-        stops = [("doom", f'{ex["name"].lower()}.wad', f'{n(ex["sectors"])} sectors'),
-                 ("doom", f'doom_{ex["name"].lower()}.vmf', f'{n(ex["slabs"])} slabs, {n(ex["walls"])} walls'),
-                 ("compile", f'doom_{ex["name"].lower()}.bsp', "vbsp · vvis · vrad"),
-                 ("learned", f'map doom_{ex["name"].lower()}', f'{ex["enemies"]} infected, {ex["stairs"]} crate stairs')]
-        bw, bh, bg = 262, 96, 38
-        for i, (cat, a, b) in enumerate(stops):
-            x = 12 + i * (bw + bg)
-            hue = HUES[cat]
-            parts.append(f'<rect x="{x}" y="{py}" width="{bw}" height="{bh}" fill="#1A2018" stroke="{hue}" stroke-width="3"/>'
-                         f'<text x="{x+14}" y="{py+40}" class="mono" fill="#F3EEE6">{e(a)}</text>'
-                         f'<text x="{x+14}" y="{py+72}" class="sm" fill="{hue}">{e(b)}</text>')
-            if i < 3:
-                parts.append(f'<path d="M{x+bw+6},{py+bh/2} h{bg-16} m-10,-9 l10,9 l-10,9" fill="none" stroke="#F3EEE6" stroke-width="3"/>')
-        parts.append(f'<text x="12" y="410" class="sm" fill="#F3EEE6">doom2vmf reads the level’s own BSP; L4Dmcp compiles it and installs it. Figures are from the real E1M1 build.</text>')
+        parts = ['<svg class="hero-fig desk" viewBox="0 0 1200 440" role="img" aria-labelledby="hf-t hf-d" xmlns="http://www.w3.org/2000/svg">'
+                 '<title id="hf-t">L4Dmcp at a glance</title><desc id="hf-d">The real floor plan of Doom level E1M1 as converted for Left 4 Dead 2, with its infected and nav seeds marked, beside four cards, one per section of the site.</desc>']
+        parts.append('<rect x="0" y="0" width="640" height="440" fill="#0A0E09" stroke="#2F382B" stroke-width="2"/>')
+        parts.append(f'<text x="18" y="32" class="k" fill="#E9E6DC">{e(cap.upper())}</text>')
+        parts.append(plan_svg(20, 46, 600, 336, False))
+        lx = 20
+        for cat, lbl in legend:
+            parts.append(f'<rect x="{lx}" y="404" width="12" height="12" fill="{HUES[cat]}"/><text x="{lx+18}" y="415" class="sm" fill="#D5D6C8">{e(lbl)}</text>')
+            lx += 40 + len(lbl) * 9
+        w, h, gap = 252, 204, 12
+        for i, (cat, k_, big, small, href) in enumerate(tiles):
+            parts.append(keycard(668 + (i % 2) * (w + gap), 0 + (i // 2) * (h + gap), w, h, cat, k_, big, small, href))
         parts.append("</svg>")
         return "".join(parts)
-    # phone: 2 x 2 cards, then the path stacked
     w, h, gap = 168, 122, 12
-    parts = ['<svg class="hero-fig mob" viewBox="0 0 360 548" role="img" aria-labelledby="hm-t hm-d" xmlns="http://www.w3.org/2000/svg">'
-             '<title id="hm-t">L4Dmcp at a glance</title><desc id="hm-d">Four cards, one per section, above the path one Doom level takes to become a Left 4 Dead 2 map.</desc>']
-    for i, (cat, k, big, small, href) in enumerate(tiles):
-        x, y = 6 + (i % 2) * (w + gap), 6 + (i // 2) * (h + gap)
-        card = keycard(x, y, w, h, cat, k, big, SHORT[cat], href, notch=16)
-        card = card.replace('class="big"', 'class="big m"').replace('class="sm"', 'class="sm m"')
-        parts.append(card)
-    py = 296
-    parts.append(f'<text x="6" y="{py-10}" class="k" fill="#F3EEE6">ONE LEVEL: {e(ex["name"])}</text>')
-    stops = [("doom", f'{ex["name"].lower()}.wad', f'{n(ex["sectors"])} sectors'),
-             ("doom", f'doom_{ex["name"].lower()}.vmf', f'{n(ex["slabs"])} slabs, {n(ex["walls"])} walls'),
-             ("compile", f'doom_{ex["name"].lower()}.bsp', "vbsp · vvis · vrad"),
-             ("learned", f'map doom_{ex["name"].lower()}', f'{ex["enemies"]} infected, {ex["stairs"]} crate stairs')]
-    for i, (cat, a, b) in enumerate(stops):
-        y = py + i * 60
-        hue = HUES[cat]
-        parts.append(f'<rect x="6" y="{y}" width="348" height="50" fill="#1A2018" stroke="{hue}" stroke-width="3"/>'
-                     f'<text x="18" y="{y+22}" class="mono m" fill="#F3EEE6">{e(a)}</text>'
-                     f'<text x="18" y="{y+41}" class="sm m" fill="{hue}">{e(b)}</text>')
-        if i < 3:
-            parts.append(f'<path d="M180,{y+52} v6 m-6,-5 l6,5 l6,-5" fill="none" stroke="#F3EEE6" stroke-width="2.5"/>')
+    parts = ['<svg class="hero-fig mob" viewBox="0 0 360 560" role="img" aria-labelledby="hm-t hm-d" xmlns="http://www.w3.org/2000/svg">'
+             '<title id="hm-t">L4Dmcp at a glance</title><desc id="hm-d">Four cards, one per section of the site, above the real floor plan of Doom level E1M1 as converted for Left 4 Dead 2.</desc>']
+    for i, (cat, k_, big, small, href) in enumerate(tiles):
+        card = keycard(6 + (i % 2) * (w + gap), 6 + (i // 2) * (h + gap), w, h, cat, k_, big, SHORT[cat], href, notch=16)
+        parts.append(card.replace('class="big"', 'class="big m"').replace('class="sm"', 'class="sm m"'))
+    py = 278
+    parts.append(f'<rect x="6" y="{py}" width="348" height="276" fill="#0A0E09" stroke="#2F382B" stroke-width="2"/>')
+    parts.append(f'<text x="16" y="{py+22}" class="k" fill="#E9E6DC" style="font-size:13.3px">{e("E1M1 AS BUILT: " + str(ex["sectors"]) + " SECTORS")}</text>')
+    parts.append(plan_svg(14, py + 30, 332, 210, True))
+    lx = 14
+    for cat, lbl in legend:
+        short = lbl.replace(" nav seeds", " seeds")
+        parts.append(f'<rect x="{lx}" y="{py+252}" width="10" height="10" fill="{HUES[cat]}"/><text x="{lx+15}" y="{py+261}" class="sm m" fill="#D5D6C8">{e(short)}</text>')
+        lx += 30 + len(short) * 7
     parts.append("</svg>")
     return "".join(parts)
 
@@ -124,7 +144,7 @@ CSS = f"""
 *{{box-sizing:border-box}}
 html{{-webkit-text-size-adjust:100%;background:var(--bg)}}
 body{{margin:0;background:var(--bg);color:var(--text);font:17px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .6 0 0 0 0 .4 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E")}}
+}}
 a{{color:var(--accent);text-underline-offset:3px}}
 a:focus-visible,button:focus-visible{{outline:3px solid var(--accent);outline-offset:2px}}
 code,pre,.mono{{font-family:ui-monospace,SFMono-Regular,Consolas,Menlo,monospace}}
@@ -138,11 +158,11 @@ header.bar{{background:#080B07;position:sticky;top:0;z-index:5;border-bottom:4px
 .brand{{color:var(--text);font:900 24px/1 Impact,"Arial Black",system-ui,sans-serif;letter-spacing:.04em;text-decoration:none;padding:12px 8px 12px 0;min-height:44px;display:inline-flex;align-items:center;text-transform:uppercase}}
 .brand b{{color:var(--green);text-shadow:0 0 10px #4f8a1f}}
 nav.main{{display:flex;flex-wrap:wrap;gap:2px;margin-left:auto}}
-nav.main a{{color:var(--text);text-decoration:none;padding:10px 12px;min-height:44px;display:inline-flex;align-items:center;font-size:15px;border-bottom:4px solid transparent;text-transform:uppercase;letter-spacing:.06em;font-weight:600}}
+nav.main a{{color:var(--text);text-decoration:none;padding:10px 12px;min-height:44px;display:inline-flex;align-items:center;font-size:15px;border-bottom:4px solid transparent;letter-spacing:.02em;font-weight:600}}
 nav.main a[aria-current=page]{{border-bottom-color:var(--accent);color:var(--accent)}}
 nav.main a:hover{{background:#1B2417}}
-.hero{{position:relative;background:radial-gradient(120% 90% at 50% 0%,#1B2A14 0%,#0E120D 62%);color:var(--text);padding:20px 0 46px;border-bottom:0}}
-.drip{{position:absolute;left:0;right:0;bottom:-1px;height:30px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='30' preserveAspectRatio='none' viewBox='0 0 240 30'%3E%3Cpath d='M0 0h240v6c-8 0-10 4-12 10s-3 14-8 14-6-8-7-14-4-10-10-10-8 5-9 12-3 12-7 12-5-8-6-14-5-10-12-10-9 3-10 9-3 15-8 15-6-9-7-15-3-9-9-9-10 6-11 14-3 12-8 12-5-8-6-14-4-12-12-12z' fill='%23C1121F'/%3E%3C/svg%3E") repeat-x;background-size:240px 30px;pointer-events:none}}
+.hero{{position:relative;background:linear-gradient(180deg,#16200F 0%,#0E120D 70%);color:var(--text);padding:22px 0 34px;border-bottom:3px solid var(--blood)}}
+.drip{{display:none;position:absolute;left:0;right:0;bottom:-1px;height:30px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='30' preserveAspectRatio='none' viewBox='0 0 240 30'%3E%3Cpath d='M0 0h240v6c-8 0-10 4-12 10s-3 14-8 14-6-8-7-14-4-10-10-10-8 5-9 12-3 12-7 12-5-8-6-14-5-10-12-10-9 3-10 9-3 15-8 15-6-9-7-15-3-9-9-9-10 6-11 14-3 12-8 12-5-8-6-14-4-12-12-12z' fill='%23C1121F'/%3E%3C/svg%3E") repeat-x;background-size:240px 30px;pointer-events:none}}
 .wrap{{max-width:1180px;margin:0 auto;padding:0 16px}}
 .hero h1{{font:900 clamp(38px,7vw,70px)/1 Impact,"Arial Black",system-ui,sans-serif;margin:0 0 8px;letter-spacing:.03em;text-transform:uppercase}}
 .hero h1 em{{font-style:normal;color:var(--green);text-shadow:0 0 18px #4f8a1f}}
@@ -159,11 +179,13 @@ nav.main a:hover{{background:#1B2417}}
 .hero .wrap{{display:flex;flex-direction:column}}
 @media (max-width:760px){{.desk{{display:none}}.mob{{display:block}}.hero{{padding-top:14px}}.hero p.lede{{order:3;margin:14px 0 0}}.hero h1{{margin-bottom:10px}}}}
 main.page{{max-width:820px;margin:0 auto;padding:30px 16px 56px}}
-.band{{position:relative;background:linear-gradient(180deg,var(--wash),var(--bg));padding-bottom:22px}}
+.band{{position:relative;background:linear-gradient(180deg,var(--wash),var(--bg));padding-bottom:6px}}
 .band .wrap{{padding-top:34px;padding-bottom:18px}}
-.band h1{{font:900 clamp(32px,5vw,50px)/1.05 Impact,"Arial Black",system-ui,sans-serif;margin:0 0 8px;color:var(--accent);text-transform:uppercase;letter-spacing:.03em}}
+.band h1{{font:900 clamp(32px,5vw,48px)/1.05 Impact,"Arial Black",system-ui,sans-serif;margin:0 0 8px;color:var(--text);letter-spacing:.01em}}
+.band .kick{{font:700 13px/1 system-ui,sans-serif;letter-spacing:.18em;color:var(--accent);margin:0 0 12px;text-transform:uppercase}}
+.band{{border-bottom:3px solid var(--accent)}}
 .band p{{margin:0;max-width:62ch;font-size:18px;color:#D5D6C8}}
-h2{{font:800 24px/1.2 Impact,"Arial Black",system-ui,sans-serif;letter-spacing:.03em;text-transform:uppercase;margin:2em 0 .5em;border-top:3px solid var(--accent);padding-top:14px;color:#F3F0E6}}
+h2{{font:800 26px/1.2 "Arial Narrow",Impact,system-ui,sans-serif;letter-spacing:.01em;margin:2em 0 .5em;border-top:3px solid var(--accent);padding-top:14px;color:#F3F0E6}}
 h3{{font:700 18px/1.3 system-ui,sans-serif;margin:1.4em 0 .3em}}
 table{{border-collapse:collapse;width:100%;font-size:15.5px;margin:1em 0}}
 th,td{{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid #2F382B}}
@@ -179,8 +201,8 @@ footer a{{color:var(--green)}}
 footer .wrap{{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between}}
 footer a{{min-height:44px;display:inline-flex;align-items:center}}
 @media (max-width:600px){{body{{font-size:17px}}main.page{{padding-top:20px}}th,td{{padding:8px 6px}}}}
-@media (prefers-reduced-motion:no-preference){{.card{{transition:background .15s}}.brand b{{animation:flick 7s steps(1) infinite}}
-@keyframes flick{{0%,93%,96%,100%{{opacity:1}}94%,97%{{opacity:.35}}}}}}
+@media (prefers-reduced-motion:no-preference){{.card{{transition:background .15s}}
+}}
 """
 
 FAVICON = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
@@ -202,6 +224,8 @@ def shell(file: str, title: str, desc: str, cat: str | None, body: str, hero: st
     nav = "".join(f'<a href="{f}"{" aria-current=\"page\"" if f == file else ""}>{e(lbl)}</a>' for f, lbl, *_ in PAGES)
     canon = ADDR + "/" + ("" if file == "index.html" else file[:-5])
     ogt = e(title)
+    num = [p[0] for p in PAGES].index(file) if file in [p[0] for p in PAGES] else 0
+    kick = f"Chapter {num} of {len(PAGES) - 1} · {e(dict((p[0], p[1]) for p in PAGES).get(file, 'Lost'))}"
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -221,7 +245,7 @@ def shell(file: str, title: str, desc: str, cat: str | None, body: str, hero: st
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="bar"><div class="in"><a class="brand" href="index.html">L4D<b>mcp</b></a><nav class="main" aria-label="Main">{nav}</nav></div></header>
-{hero if hero else f'<div class="band"><div class="wrap"><h1>{e(title)}</h1><p>{e(desc)}</p></div>{DRIP}</div>'}
+{hero if hero else f'<div class="band"><div class="wrap"><p class="kick">{kick}</p><h1>{e(title)}</h1><p>{e(desc)}</p></div></div>'}
 <main class="page" id="main">
 {body}
 </main>
@@ -239,7 +263,7 @@ def page_index() -> str:
 <h1>L4D<em>mcp</em></h1>
 <p class="lede">Build Left 4 Dead 2 maps from code. Find the game, compile with vbsp, vvis and vrad, run it, read the log, and turn Doom levels into playable L4D2 maps.</p>
 {hero_svg(False)}{hero_svg(True)}
-</div>{DRIP}</section>"""
+</div></section>"""
     body = f"""
 <h2>What it is</h2>
 <p>L4Dmcp is a Model Context Protocol server for modding Left 4 Dead 2 maps. An AI assistant, or any MCP client, can call its ten tools to do what used to take a day of dead ends: find the install, check the compile tools, build a map, load it in the game and read what the engine thought of it.</p>
