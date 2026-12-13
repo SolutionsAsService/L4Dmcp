@@ -36,7 +36,8 @@
 <h2>Lighting</h2>
 <p>L4D2 lights are far hotter than Doom’s. A light brightness of 120 to 260 was blinding; 30 to 85 with a fifty-percent distance of 220 and a zero-percent distance of 720 reads well. Big rooms need several lights.</p>
 <h2>Nav meshes</h2>
-<p>Infected and bots need one. The reliable route is a script: stand over a few walkable spots looking straight down, run <code>nav_mark_walkable</code> on each, then <code>nav_generate_incremental</code>, <code>nav_analyze</code> and <code>nav_save</code>. Each console step needs an engine frame, so the script binds numpad <code>+</code> to the next step and you press it until it prints <code>Finished</code>. A handful of seeds flood-fills the rest.</p>
+<p>Infected and bots need one. <code>l4d_nav_build</code> makes it unattended; the notes below are how it works and why.</p>
+<p>The by-hand route is a script: stand over a few walkable spots looking straight down, run <code>nav_mark_walkable</code> on each, then <code>nav_generate_incremental</code>, <code>nav_analyze</code> and <code>nav_save</code>. Each console step needs an engine frame, so the script binds numpad <code>+</code> to the next step and you press it until it prints <code>Finished</code>. A handful of seeds flood-fills the rest.</p>
 <h2>Generated maps</h2>
 <ul>
 <li>Dev textures render as flat white tiles. That is expected, not a bug.</li>

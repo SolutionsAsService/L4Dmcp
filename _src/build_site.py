@@ -24,7 +24,7 @@ GROUND, PANEL = "#0E120D", "#1A2018"
 
 PAGES = [  # file, nav label, category, title, description
     ("index.html", "Home", None, "L4Dmcp: build Left 4 Dead 2 maps from code", "An MCP server that finds, converts, compiles and runs Left 4 Dead 2 maps, and turns Doom levels into playable L4D2 maps."),
-    ("tools.html", "Tools", "tools", "The nine tools", "Every L4Dmcp tool, what it takes and what it returns."),
+    ("tools.html", "Tools", "tools", "The ten tools", "Every L4Dmcp tool, what it takes and what it returns."),
     ("doom.html", "Doom", "doom", "Doom levels in L4D2", "How a Doom WAD becomes an L4D2 map: floors, walls, spawns, enemies, crate stairs, lights and a nav script."),
     ("compile.html", "Compile", "compile", "Compile and run", "vbsp, vvis and vrad from one call, then the game and its console log."),
     ("learned.html", "Learned", "learned", "What we learned", "The dead ends and the fixes: tools that crash, vbsp limits, lighting, nav meshes."),
@@ -242,18 +242,18 @@ def page_index() -> str:
 </div>{DRIP}</section>"""
     body = f"""
 <h2>What it is</h2>
-<p>L4Dmcp is a Model Context Protocol server for modding Left 4 Dead 2 maps. An AI assistant, or any MCP client, can call its nine tools to do what used to take a day of dead ends: find the install, check the compile tools, build a map, load it in the game and read what the engine thought of it.</p>
+<p>L4Dmcp is a Model Context Protocol server for modding Left 4 Dead 2 maps. An AI assistant, or any MCP client, can call its ten tools to do what used to take a day of dead ends: find the install, check the compile tools, build a map, load it in the game and read what the engine thought of it.</p>
 <p>It grew out of getting a procedurally generated campaign map to compile and run in the real game, then pointing the same pipeline at Doom. It has no dependencies beyond Python and runs over standard input and output.</p>
 <h2>Where to go</h2>
 <div class="cards">
-<a class="card" style="--c:var(--tools)" href="tools.html"><b>Tools</b>The nine tools, their inputs and what they return.</a>
+<a class="card" style="--c:var(--tools)" href="tools.html"><b>Tools</b>The ten tools, their inputs and what they return.</a>
 <a class="card" style="--c:var(--doom)" href="doom.html"><b>Doom</b>How a WAD becomes a map, and how {f['levels_ok']} of {f['levels']} Freedoom levels compiled.</a>
 <a class="card" style="--c:var(--compile)" href="compile.html"><b>Compile</b>One call from a VMF to a map you can load.</a>
 <a class="card" style="--c:var(--learned)" href="learned.html"><b>Learned</b>The tools that crash, the limits that bite, and the fixes.</a>
 </div>
 <h2>What is proven, and what is not</h2>
 <p>Proven on one Windows machine with the Steam build of L4D2: the generated corridor map compiled, loaded and could be walked end to end; the Doom E1M1 level compiled, loaded and was lit and viewed in game; and {f['levels_ok']} of {f['levels']} Freedoom levels passed vbsp and vvis without a leak.</p>
-<p>Not yet proven in a running game: the nav-mesh script, infected movement and the crate stairs against high ledges. The site says so on the pages that depend on them.</p>
+<p>Also proven in the running game: the nav mesh builds unattended for E1M1 ({f['nav']['e1m1']:,} areas) and MAP12 ({f['nav']['map12']:,} areas), and survivor bots walk it. Not yet proven: infected chasing a player across it, and the crate stairs against high ledges. The site says so on the pages that depend on them.</p>
 <p><a href="start.html">Get started →</a></p>
 """
     return shell("index.html", "L4Dmcp: build Left 4 Dead 2 maps from code", PAGES[0][4], None, body, hero)
@@ -269,11 +269,12 @@ def page_tools() -> str:
         ("l4d_generate_map", "generator_dir, outfile, tilesdir?, tilecount?, seed?", "Runs L4D2MapGenerator to make a procedural campaign map and its nav script."),
         ("l4d_doom_levels", "wad", "Lists the levels in a Doom, Doom II or Freedoom WAD and whether it has the BSP nodes the converter needs."),
         ("l4d_doom_to_vmf", "wad, outfile, level?, sky?, theme?, scale?, brightness?, nav_cfg?", "Converts one level to a VMF with spawns, items, infected, crate stairs and lights."),
-        ("l4d_doom_build", "wad, level?, name?, brightness?, theme?, final?", "Level to playable map in one call, falling back to open-air and simplified geometry when vbsp refuses."),
+        ("l4d_doom_build", "wad, level?, name?, brightness?, theme?, final?, nav?", "Level to playable map in one call, falling back to open-air and simplified geometry when vbsp refuses. With nav it also builds the nav mesh."),
+        ("l4d_nav_build", "map_name, nav_cfg?, seeds?, analyze?", "Builds and saves the nav mesh of an installed map, unattended. Opens the game for a minute or two."),
     ]
     tr = "".join(f"<tr><td><code>{a}</code></td><td>{e(b)}</td><td>{e(c)}</td></tr>" for a, b, c in rows)
     body = f"""
-<p>All nine tools take and return JSON over the standard MCP protocol. A <code>?</code> marks an optional input. Paths are Windows or POSIX paths on the machine that runs the server.</p>
+<p>All ten tools take and return JSON over the standard MCP protocol. A <code>?</code> marks an optional input. Paths are Windows or POSIX paths on the machine that runs the server.</p>
 <div class="tw"><table><thead><tr><th>Tool</th><th>Inputs</th><th>What you get</th></tr></thead><tbody>{tr}</tbody></table></div>
 <div class="note"><b>Two tools touch the outside world.</b> <code>l4d_compile_map</code> and <code>l4d_doom_build</code> write the compiled map into the game’s <code>left4dead2/maps</code> folder, and <code>l4d_doom_build</code> also writes a nav script into <code>left4dead2/cfg</code>. <code>l4d_run_map</code> starts the game. Nothing else leaves the folders you name.</div>
 <h2>Calling them</h2>
@@ -323,11 +324,18 @@ def page_doom() -> str:
 <tr><td>Open-air</td><td>{f['open_air']}</td><td>{e(', '.join(f['open_air_levels']))}</td></tr>
 <tr><td>Open-air, simplified</td><td>{f['simplified']}</td><td>{e(', '.join(f['simplified_levels']))}</td></tr>
 </tbody></table></div>
-<div class="note"><b>Not yet proven in game.</b> The nav script, infected movement and the crate stairs have not been run in a live game. Without a nav mesh the infected stand still. Doors, lifts and crushers are not simulated.</div>
+<h2>Nav mesh</h2>
+<p>Infected and bots cannot move without a nav mesh, so <code>l4d_nav_build</code> makes one. It starts the game on the map, marks the converter’s walkable seeds one by one, runs <code>nav_generate_incremental</code> and <code>nav_analyze</code>, saves the <code>.nav</code> and closes the game. It talks to the game through a config file the game re-reads every few frames, so there are no key presses and no window focus.</p>
+<div class="tw"><table><thead><tr><th>Level</th><th>Nav areas</th><th>Analysed</th></tr></thead><tbody>
+<tr><td>E1M1</td><td>{f['nav']['e1m1']:,}</td><td>yes</td></tr>
+<tr><td>MAP12</td><td>{f['nav']['map12']:,}</td><td>yes</td></tr>
+</tbody></table></div>
+<p>Counts are read from the saved <code>.nav</code> files and match the game’s own “Selected N areas” line.</p>
+<div class="note"><b>Not yet proven in game.</b> Survivor bots walk the new mesh, but I have not shown infected chasing a human player across it, and the crate stairs against high ledges are unwalked. Doors, lifts and crushers are not simulated.</div>
 <h2>Try it</h2>
 <pre><code>python doom2vmf.py freedoom/levels/e1m1.wad e1m1.vmf --level E1M1 --nav-cfg e1m1_nav.cfg
 python doom2vmf.py freedoom/levels/map10.wad map10.vmf --sky</code></pre>
-<p>Or call <code>l4d_doom_build</code> and let it pick the mode. The converter lives in <a href="{GEN}">L4D2MapGenerator</a> and is vendored into L4Dmcp. Freedoom’s levels are under a modified BSD license.</p>
+<p>Or call <code>l4d_doom_build</code> and let it pick the mode, then <code>l4d_nav_build</code> for the nav mesh. The converter lives in <a href="{GEN}">L4D2MapGenerator</a> and is vendored into L4Dmcp. Freedoom’s levels are under a modified BSD license.</p>
 """
     return shell("doom.html", PAGES[2][3], PAGES[2][4], "doom", body)
 
@@ -372,7 +380,8 @@ def page_learned() -> str:
 <h2>Lighting</h2>
 <p>L4D2 lights are far hotter than Doom’s. A light brightness of 120 to 260 was blinding; 30 to 85 with a fifty-percent distance of 220 and a zero-percent distance of 720 reads well. Big rooms need several lights.</p>
 <h2>Nav meshes</h2>
-<p>Infected and bots need one. The reliable route is a script: stand over a few walkable spots looking straight down, run <code>nav_mark_walkable</code> on each, then <code>nav_generate_incremental</code>, <code>nav_analyze</code> and <code>nav_save</code>. Each console step needs an engine frame, so the script binds numpad <code>+</code> to the next step and you press it until it prints <code>Finished</code>. A handful of seeds flood-fills the rest.</p>
+<p>Infected and bots need one. <code>l4d_nav_build</code> makes it unattended; the notes below are how it works and why.</p>
+<p>The by-hand route is a script: stand over a few walkable spots looking straight down, run <code>nav_mark_walkable</code> on each, then <code>nav_generate_incremental</code>, <code>nav_analyze</code> and <code>nav_save</code>. Each console step needs an engine frame, so the script binds numpad <code>+</code> to the next step and you press it until it prints <code>Finished</code>. A handful of seeds flood-fills the rest.</p>
 <h2>Generated maps</h2>
 <ul>
 <li>Dev textures render as flat white tiles. That is expected, not a bug.</li>
@@ -401,9 +410,9 @@ python -m unittest discover tests</code></pre>
 }}</code></pre>
 <p>Set <code>L4D2_DIR</code> if the game lives somewhere Steam’s library list does not show.</p>
 <h2>4. Build something</h2>
-<p>Ask your assistant to run <code>l4d_find_install</code> first. Then try a Doom level: download <a href="https://github.com/freedoom/freedoom">Freedoom</a>, and call <code>l4d_doom_build</code> on <code>levels/e1m1.wad</code>. When it finishes, type the <code>map</code> command it returns into the game’s console.</p>
-<h2>5. Add infected movement</h2>
-<p>In the console: <code>sv_cheats 1</code>, load the map, <code>exec &lt;map&gt;_nav</code>, then press numpad <code>+</code> until it prints <code>Finished</code>.</p>
+<p>Ask your assistant to run <code>l4d_find_install</code> first. Then try a Doom level: download <a href="https://github.com/freedoom/freedoom">Freedoom</a>, and call <code>l4d_doom_build</code> on <code>levels/e1m1.wad</code> with <code>nav</code> on. Close any open copy of L4D2 first, because the nav build launches its own. When it finishes, type the <code>map</code> command it returns into the game’s console.</p>
+<h2>5. Nav mesh by hand</h2>
+<p>If you would rather build it yourself: <code>sv_cheats 1</code>, load the map, <code>exec &lt;map&gt;_nav</code>, then press numpad <code>+</code> until it prints <code>Finished</code>. Or run <code>python -m l4dmcp.nav &lt;map&gt;</code>, which does the same unattended.</p>
 """
     return shell("start.html", PAGES[5][3], PAGES[5][4], None, body)
 

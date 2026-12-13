@@ -83,10 +83,24 @@ TOOLS = {
         {**S(wad=STR("Path to the .wad"), level=STR("E1M1, MAP01 and so on (default: the first)"),
              name=STR("Installed map name (default doom_<level>)"), workdir=STR("Folder for the intermediate files (default: _build next to the wad)"),
              brightness=NUM("Light multiplier, default 1"), theme=STR("concrete or dev"), final=BOOL("vrad -final"),
-             game_dir=STR("Override the game folder")),
+             game_dir=STR("Override the game folder"),
+             nav=BOOL("Also build the nav mesh unattended (opens the game for a minute or two). Default false")),
          "required": ["wad"]},
         lambda a: l4d.doom_build(a["wad"], a.get("level"), a.get("name"), a.get("workdir"), a.get("game_dir"),
-                                 a.get("brightness", 1.0), a.get("theme", "concrete"), True, a.get("final", False)),
+                                 a.get("brightness", 1.0), a.get("theme", "concrete"), True, a.get("final", False),
+                                 a.get("nav", False)),
+    ),
+    "l4d_nav_build": (
+        "Build and save the nav mesh for an installed map, unattended: launch the game, mark walkable seeds, run "
+        "nav_generate_incremental and nav_analyze, save the .nav. Opens a real game window for a minute or two and needs "
+        "no other copy of L4D2 running. Without the .nav, infected and bots cannot move. Seeds come from the converter's "
+        "<map>_nav.cfg, or give them as 'x y z' strings.",
+        {**S(map_name=STR("Installed map name without .bsp"),
+             nav_cfg=STR("Path to <map>_nav.cfg whose setpos lines are the seeds (default: left4dead2/cfg/<map>_nav.cfg)"),
+             seeds={"type": "array", "items": {"type": "string"}, "description": "Walkable positions as 'x y z' strings"},
+             analyze=BOOL("Also run nav_analyze (default true)"), game_dir=STR("Override the game folder")),
+         "required": ["map_name"]},
+        lambda a: l4d.nav_build(a["map_name"], a.get("nav_cfg"), a.get("seeds"), a.get("analyze", True), a.get("game_dir")),
     ),
 }
 

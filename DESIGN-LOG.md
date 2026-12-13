@@ -44,3 +44,6 @@ Request: more L4D feel, green and red accents, zombie feel. Panel not convened (
 - Palette check rewritten for the dark grounds: min pairwise ΔE76 between hues 55.5 (need 30); every hue and text colour at 4.5:1 or better on every ground it sits on (worst: Doom red 5.10 on panel, Compile blue 5.89 on panel). The first red (#F0483A) failed at 3.86 to 4.43 on some grounds and was lightened to #F6594B.
 - Measured after the change: 1280x800 hero bottom 689 of 800; 375x812 hero bottom 744 of 812; no sideways scroll and no text under 12.88 px on all six pages at 375 px. Looked at a screenshot of the desktop home and the phone Doom page.
 - Not re-measured: focus rings and touch taps. The drip is decoration with `aria-hidden`.
+
+## Nav pass (2026-12-13)
+Site updated for the tenth tool (`l4d_nav_build`) and the nav results; `check_site.py` asserts the tool count against the server and the area counts against `figures.json`. Layout unchanged. Not re-measured in a browser after this text-only change.

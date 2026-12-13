@@ -54,11 +54,18 @@
 <tr><td>Open-air</td><td>7</td><td>e2m9, e4m2, e4m7, map10, map11, map15, map20</td></tr>
 <tr><td>Open-air, simplified</td><td>2</td><td>map12, map28</td></tr>
 </tbody></table></div>
-<div class="note"><b>Not yet proven in game.</b> The nav script, infected movement and the crate stairs have not been run in a live game. Without a nav mesh the infected stand still. Doors, lifts and crushers are not simulated.</div>
+<h2>Nav mesh</h2>
+<p>Infected and bots cannot move without a nav mesh, so <code>l4d_nav_build</code> makes one. It starts the game on the map, marks the converter’s walkable seeds one by one, runs <code>nav_generate_incremental</code> and <code>nav_analyze</code>, saves the <code>.nav</code> and closes the game. It talks to the game through a config file the game re-reads every few frames, so there are no key presses and no window focus.</p>
+<div class="tw"><table><thead><tr><th>Level</th><th>Nav areas</th><th>Analysed</th></tr></thead><tbody>
+<tr><td>E1M1</td><td>2,553</td><td>yes</td></tr>
+<tr><td>MAP12</td><td>4,702</td><td>yes</td></tr>
+</tbody></table></div>
+<p>Counts are read from the saved <code>.nav</code> files and match the game’s own “Selected N areas” line.</p>
+<div class="note"><b>Not yet proven in game.</b> Survivor bots walk the new mesh, but I have not shown infected chasing a human player across it, and the crate stairs against high ledges are unwalked. Doors, lifts and crushers are not simulated.</div>
 <h2>Try it</h2>
 <pre><code>python doom2vmf.py freedoom/levels/e1m1.wad e1m1.vmf --level E1M1 --nav-cfg e1m1_nav.cfg
 python doom2vmf.py freedoom/levels/map10.wad map10.vmf --sky</code></pre>
-<p>Or call <code>l4d_doom_build</code> and let it pick the mode. The converter lives in <a href="https://github.com/SolutionsAsService/L4D2MapGenerator">L4D2MapGenerator</a> and is vendored into L4Dmcp. Freedoom’s levels are under a modified BSD license.</p>
+<p>Or call <code>l4d_doom_build</code> and let it pick the mode, then <code>l4d_nav_build</code> for the nav mesh. The converter lives in <a href="https://github.com/SolutionsAsService/L4D2MapGenerator">L4D2MapGenerator</a> and is vendored into L4Dmcp. Freedoom’s levels are under a modified BSD license.</p>
 
 </main>
 <footer><div class="wrap"><span>L4Dmcp is MIT licensed. It is not made by or affiliated with Valve.</span>

@@ -35,9 +35,9 @@ python -m unittest discover tests</code></pre>
 }</code></pre>
 <p>Set <code>L4D2_DIR</code> if the game lives somewhere Steam’s library list does not show.</p>
 <h2>4. Build something</h2>
-<p>Ask your assistant to run <code>l4d_find_install</code> first. Then try a Doom level: download <a href="https://github.com/freedoom/freedoom">Freedoom</a>, and call <code>l4d_doom_build</code> on <code>levels/e1m1.wad</code>. When it finishes, type the <code>map</code> command it returns into the game’s console.</p>
-<h2>5. Add infected movement</h2>
-<p>In the console: <code>sv_cheats 1</code>, load the map, <code>exec &lt;map&gt;_nav</code>, then press numpad <code>+</code> until it prints <code>Finished</code>.</p>
+<p>Ask your assistant to run <code>l4d_find_install</code> first. Then try a Doom level: download <a href="https://github.com/freedoom/freedoom">Freedoom</a>, and call <code>l4d_doom_build</code> on <code>levels/e1m1.wad</code> with <code>nav</code> on. Close any open copy of L4D2 first, because the nav build launches its own. When it finishes, type the <code>map</code> command it returns into the game’s console.</p>
+<h2>5. Nav mesh by hand</h2>
+<p>If you would rather build it yourself: <code>sv_cheats 1</code>, load the map, <code>exec &lt;map&gt;_nav</code>, then press numpad <code>+</code> until it prints <code>Finished</code>. Or run <code>python -m l4dmcp.nav &lt;map&gt;</code>, which does the same unattended.</p>
 
 </main>
 <footer><div class="wrap"><span>L4Dmcp is MIT licensed. It is not made by or affiliated with Valve.</span>

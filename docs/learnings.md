@@ -46,3 +46,13 @@ L4D2 needs a nav mesh for infected and bots to work. Generate it in game: `sv_ch
 - **Nav mesh from a script.** Stand over a few walkable spots looking straight down (`setpos x y z; setang 90 0 0`), run `nav_mark_walkable` on each, then `nav_generate_incremental`, `nav_analyze`, `nav_save`. Each console step needs an engine frame, so the script binds numpad `+` to the next step. The seeds flood-fill, so ten are enough.
 - **Infected.** Common infected placed directly (`infected`) wait for the survivors and chase once they see them. Specials and tanks go through `info_zombie_spawn` with a `population`. None of them move without a nav mesh.
 - **Only one game at a time.** A second launch shows "Only one instance of the game can be running at one time". If the game is already open, type `map <name>` in its console instead of launching it again.
+
+## Driving the game without key presses (nav.py)
+
+- **You cannot send console commands to a running game, but it will re-read a file.** Start it with `+exec l4dmcp_pump`, where the cfg holds `alias l4dmcp_loop "exec l4dmcp_feed; wait 20; l4dmcp_loop"` and `l4dmcp_loop`. The driver rewrites `cfg/l4dmcp_feed.cfg` with a batch of commands ending in `echo <unique tag>`, then watches `console.log` for the tag. `wait` works from a config in this build. No key presses, no window focus.
+- **A batch runs several times before the driver clears the file.** The pump re-reads every 20 frames, so keep batches idempotent (`setpos`, `nav_mark_walkable` and similar are).
+- **Nav build, unattended:** `sv_cheats 1`, `z_debug 1`, `director_stop`, `nb_delete_all`, `nav_edit 1`; per seed `setpos x y z`, `setang 90 0 0`, pause a second, `nav_mark_walkable`; then `nav_generate_incremental` (E1M1 finished in about 9 s: "Generation complete!"), then `nav_analyze`, then `nav_save`. Each seed needs its own batch so the move lands before the mark.
+- **Result.** E1M1 gave 2,553 areas and MAP12 gave 4,702, both analysed. The area count is read from the .nav file two bytes after the place name; it matches the game's "Selected N areas" line.
+- **A semicolon ends a console command**, so VScript one-liners with `;` break. Put the script in `scripts/vscripts/<name>.nut` and run it with `script_execute <name>`.
+- **`z_spawn_old zombie` fails on these maps** ("Couldn't find a zombie Spawn position in 5 tries"): its spawn rules want hidden, out-of-sight spots. Place `infected` entities in the map instead.
+- **Not proven:** an infected chasing a human player across the mesh. Survivor bots do walk it.

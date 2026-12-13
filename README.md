@@ -14,7 +14,8 @@ An MCP server for modding Left 4 Dead 2 maps, built from what we learned getting
 | `l4d_generate_map` | Runs [L4D2MapGenerator](https://github.com/SolutionsAsService/L4D2MapGenerator) to produce a `.vmf` |
 | `l4d_doom_levels` | Lists the levels in a Doom, Doom II or Freedoom `.wad` |
 | `l4d_doom_to_vmf` | Converts one Doom level to a `.vmf`: BSP floors and walls, retail materials, survivor and item spawns, infected, crate stairs, nav script |
-| `l4d_doom_build` | Doom level to playable L4D2 map in one call: convert, compile, fall back to open-air and simplified geometry when vbsp refuses, install the `.bsp` and nav script |
+| `l4d_doom_build` | Doom level to playable L4D2 map in one call: convert, compile, fall back to open-air and simplified geometry when vbsp refuses, install the `.bsp` and nav script; with `nav` it also builds the nav mesh |
+| `l4d_nav_build` | Build and save the nav mesh of an installed map unattended (also `python -m l4dmcp.nav <map>`): launches the game, marks walkable seeds, runs `nav_generate_incremental` and `nav_analyze`, saves the `.nav`. Opens the game for a minute or two |
 
 `l4d_run_map` opens a real game window on your desktop for the duration.
 

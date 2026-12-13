@@ -43,6 +43,9 @@ for p in pages:
             need(str(FIG[key]) in t, f"index: missing figure {key}")
         for key in ("sectors", "slabs", "walls", "enemies", "stairs"):
             need(f'{FIG["e1m1"][key]:,}' in t, f"index: E1M1 {key} not shown")
+    if p.name == "doom.html":
+        for k in ("e1m1", "map12"):
+            need(f'{FIG["nav"][k]:,}' in t, f"doom: nav area count for {k}")
     if p.name == "tools.html":
         for tool in tools_in_server:
             need(tool in t, f"tools: {tool} not documented")

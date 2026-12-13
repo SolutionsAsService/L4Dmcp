@@ -276,9 +276,13 @@ def doom_to_vmf(wad: str, outfile: str, level: str | None = None, sky: bool = Fa
     return info
 
 
+def nav_path_of(work: Path, mapname: str) -> Path:
+    return work / f"{mapname}_nav.cfg"
+
+
 def doom_build(wad: str, level: str | None = None, name: str | None = None, workdir: str | None = None,
                game_dir: str | None = None, brightness: float = 1.0, theme: str = "concrete", install_nav_cfg: bool = True,
-               final: bool = False) -> dict:
+               final: bool = False, nav: bool = False) -> dict:
     """Convert a Doom level and compile it for L4D2. Tries indoor, then open-air, then open-air simplified, until
     vbsp accepts it (big levels exceed vbsp's t-junction limit). Installs the map and its nav script."""
     inst = find_install(game_dir)
@@ -308,5 +312,25 @@ def doom_build(wad: str, level: str | None = None, name: str | None = None, work
                 shutil.copy2(nav, dest)
                 out["nav_script"] = str(dest)
                 out["nav_howto"] = f"In the console: sv_cheats 1, map {mapname}, exec {mapname}_nav, then press numpad + until it prints Finished"
+                if nav:
+                    from . import nav as navmod
+                    out["nav_build"] = navmod.build_nav(mapname, navmod.seeds_from_cfg(nav_path_of(work, mapname)), game_dir)
             return out
     return {"ok": False, "error": "vbsp rejected every mode", "attempts": tried}
+
+
+def nav_build(map_name: str, nav_cfg: str | None = None, seeds: list[str] | None = None, analyze: bool = True,
+              game_dir: str | None = None) -> dict:
+    """Unattended nav mesh build for an installed map. See nav.build_nav."""
+    from . import nav as navmod
+    inst = find_install(game_dir)
+    if not inst.get("found"):
+        return {"ok": False, "error": "L4D2 not found"}
+    if seeds:
+        pts = [tuple(x.replace(",", " ").split()[:3]) for x in seeds]
+    else:
+        cfg = Path(nav_cfg) if nav_cfg else Path(inst["cfg_dir"]) / f"{map_name}_nav.cfg"
+        if not cfg.exists():
+            return {"ok": False, "error": f"no seeds: {cfg} not found; pass seeds or nav_cfg"}
+        pts = navmod.seeds_from_cfg(cfg)
+    return navmod.build_nav(map_name, pts, game_dir, analyze)
