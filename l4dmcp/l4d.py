@@ -265,13 +265,13 @@ def doom_levels(wad: str) -> dict:
 def doom_to_vmf(wad: str, outfile: str, level: str | None = None, sky: bool = False, theme: str = "concrete",
                 scale: float = 1.5, brightness: float = 1.0, headroom: float = 112, merge_tol: float = 0.002,
                 min_area: float = 0.0, climb_help: bool = True, enemies: bool = True, nav_cfg: str | None = None,
-                nav_seeds: int = 10) -> dict:
+                nav_seeds: int = 10, campaign: dict | None = None) -> dict:
     """Convert a Doom level to a Source .vmf (see l4dmcp/doom2vmf.py for what it does)."""
     from . import doom2vmf
 
     lv = doom2vmf.Level(Path(wad).read_bytes(), level)
     info = doom2vmf.convert(lv, outfile, scale, 0.75, headroom, theme, 900, 24, True, True, sky, True, brightness, climb_help,
-                            merge_tol, min_area, enemies, nav_cfg, nav_seeds)
+                            merge_tol, min_area, enemies, nav_cfg, nav_seeds, campaign)
     info["vmf"] = str(Path(outfile).resolve())
     return info
 

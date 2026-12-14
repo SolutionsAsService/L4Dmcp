@@ -22,14 +22,15 @@ MODES = [("indoor", dict(sky=False)),
          ("open-air, simplified", dict(sky=True, merge_tol=0.03, min_area=900.0))]
 
 
-def compile_level(wad: Path, work: Path, brightness: float, game_dir: str | None) -> dict:
+def compile_level(wad: Path, work: Path, brightness: float, game_dir: str | None, name: str | None = None,
+                  campaign: dict | None = None) -> dict:
     lvl = l4d.doom_levels(str(wad))["levels"][0]
-    name = lvl.lower()
+    name = name or lvl.lower()
     vmf, cfg = work / f"{name}.vmf", work / f"{name}_nav.cfg"
     tried = []
     for label, opts in MODES:
         try:
-            info = l4d.doom_to_vmf(str(wad), str(vmf), lvl, theme="concrete", brightness=brightness, nav_cfg=str(cfg), **opts)
+            info = l4d.doom_to_vmf(str(wad), str(vmf), lvl, theme="concrete", brightness=brightness, nav_cfg=str(cfg), campaign=campaign, **opts)
         except Exception as e:  # a converter failure is a result, not a crash of the batch
             tried.append({"mode": label, "error": str(e)[:200]})
             continue

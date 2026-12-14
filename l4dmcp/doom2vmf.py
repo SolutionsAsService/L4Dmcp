@@ -20,6 +20,7 @@ Standard library only.
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import struct
 import sys
@@ -252,7 +253,7 @@ class Vmf:
                 '\t\t\t\t"uaxis" "%s 0.25"\n\t\t\t\t"vaxis" "%s 0.25"\n\t\t\t\t"rotation" "0"\n'
                 '\t\t\t\t"lightmapscale" "16"\n\t\t\t\t"smoothing_groups" "0"\n\t\t\t}\n') % (self.nid(), self._plane(pts), mat, u, v)
 
-    def prism(self, poly, z0, z1, top_mat, side_mat, bottom_mat, detail=False):
+    def prism(self, poly, z0, z1, top_mat, side_mat, bottom_mat, detail=False, ret=False):
         """A convex prism from a counter-clockwise polygon (viewed from above)."""
         poly = hull([(round(x), round(y)) for x, y in poly])
         if len(poly) < 3 or z1 <= z0 or area(poly) < 1:
@@ -270,14 +271,27 @@ class Vmf:
             # outward face of a CCW polygon edge a->b; clockwise as seen from outside is a-top, b-top, b-bottom
             out += self._side([(ax, ay, z1), (bx, by, z1), (bx, by, z0)], side_mat)
         out += "\t\t}\n"
+        if ret:
+            return out
         (self.detail if detail else self.solids).append(out)
         return True
 
-    def entity(self, classname, origin, **kv):
+    def entity(self, classname, origin, conns=None, brush=None, **kv):
+        """A point entity, or a brush entity when `brush` (text from prism(ret=True)) is given. `conns` is a list of
+        (output, target, input, param, delay, refire) tuples written as a connections block."""
         s = '\tentity\n\t{\n\t\t"id" "%d"\n\t\t"classname" "%s"\n' % (self.nid(), classname)
         for k, v in kv.items():
             s += '\t\t"%s" "%s"\n' % (k, v)
-        s += '\t\t"origin" "%d %d %d"\n\t}\n' % tuple(round(c) for c in origin)
+        if origin is not None:
+            s += '\t\t"origin" "%d %d %d"\n' % tuple(round(c) for c in origin)
+        if conns:
+            s += '\t\tconnections\n\t\t{\n'
+            for o, tgt, inp, par, dly, ref in conns:
+                s += '\t\t\t"%s" "%s,%s,%s,%s,%s"\n' % (o, tgt, inp, par, dly, ref)
+            s += '\t\t}\n'
+        if brush:
+            s += brush
+        s += '\t}\n'
         self.entities.append(s)
 
     def write(self, path):
@@ -293,7 +307,7 @@ class Vmf:
 
 # ---------------------------------------------------------------- conversion
 def convert(lv: Level, out: str, scale: float, vscale: float, headroom: float, theme: str, max_lights: int, wall: float, merge: bool = True, detail: bool = True, sky: bool = False, chain_walls: bool = True, brightness: float = 1.0, climb_help: bool = True, merge_tol: float = 0.002, min_area: float = 0.0,
-            enemies: bool = True, nav_cfg: str | None = None, nav_seeds: int = 10):
+            enemies: bool = True, nav_cfg: str | None = None, nav_seeds: int = 10, campaign: dict | None = None):
     xs = [v[0] for v in lv.verts]
     ys = [v[1] for v in lv.verts]
     cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
@@ -478,7 +492,99 @@ def convert(lv: Level, out: str, scale: float, vscale: float, headroom: float, t
         if t[3] == 11:
             x, y = P(t[0], t[1])
             vm.entity("info_survivor_position", (x, y, sec_floor[sector_at(t[0], t[1])] + 4))
-    vm.entity("info_director", (sx, sy, sz + 64))
+    if campaign and campaign.get("ramp"):  # the Director starts its game after the map script ran: apply the ramp again then
+        vm.entity("info_director", (sx, sy, sz + 64), targetname="doom_director",
+                  conns=[("OnGameplayStart", "doom_ramp", "CallScriptFunction", "DoomApply", 0, -1)])
+    else:
+        vm.entity("info_director", (sx, sy, sz + 64))
+
+    # (campaign block is placed after the sector tables it needs: see below)
+
+
+    # Campaign pieces: where the level ends, a level change into the next map (or a radio finale on the last one),
+    # supplies, and the script that sets how hard this map is.
+    exit_info = None
+    if campaign:
+        def inside(px, py, sec):
+            for poly in by_sector.get(sec, []):
+                sg = [(poly[(i + 1) % len(poly)][0] - poly[i][0]) * (py - poly[i][1]) - (poly[(i + 1) % len(poly)][1] - poly[i][1]) * (px - poly[i][0])
+                      for i in range(len(poly))]
+                if all(v >= -1e-6 for v in sg) or all(v <= 1e-6 for v in sg):
+                    return True
+            return False
+
+        cands = []
+        for l in lv.lines:
+            if l[3] in (11, 52):  # Doom's normal exits: a switch (S1) or a line you walk over (W1)
+                (x1_, y1_), (x2_, y2_) = lv.verts[l[0]], lv.verts[l[1]]
+                mx_, my_ = (x1_ + x2_) / 2, (y1_ + y2_) / 2
+                dxl, dyl = x2_ - x1_, y2_ - y1_
+                ln_ = math.hypot(dxl, dyl) or 1
+                if l[6] == 0xFFFF:  # a switch on a wall: step into the room on its right side
+                    mx_, my_ = mx_ + dyl / ln_ * 48, my_ - dxl / ln_ * 48
+                sec_ = sector_at(mx_, my_)
+                if not inside(*P(mx_, my_), sec_):
+                    sec_ = sector_at_side(lv, l, 5)
+                    pts_ = biggest[sec_][1] if sec_ in biggest else None
+                    if pts_ is None:
+                        continue
+                    hx_, hy_ = sum(q[0] for q in pts_) / len(pts_), sum(q[1] for q in pts_) / len(pts_)
+                    mx_, my_ = cx + hx_ / scale, cy + hy_ / scale
+                cands.append((math.hypot(mx_ - p1[0], my_ - p1[1]), mx_, my_, sec_))
+        if cands:
+            _, ex_d, ey_d, esec = max(cands)
+            how = "exit line"
+        else:  # no exit line: the middle of the biggest room farthest from the start
+            def centre(k_):
+                q_ = biggest[k_][1]
+                return sum(q[0] for q in q_) / len(q_), sum(q[1] for q in q_) / len(q_)
+            roomy = [k_ for k_ in biggest if biggest[k_][0] > 20000] or list(biggest)
+            far = max(roomy, key=lambda k_: math.hypot(centre(k_)[0] - sx, centre(k_)[1] - sy))
+            ex_d, ey_d = cx + centre(far)[0] / scale, cy + centre(far)[1] / scale
+            esec = far
+            how = "far room"
+        ex, ey = P(ex_d, ey_d)
+        ez = sec_floor[esec]
+        exit_info = {"x": round(ex), "y": round(ey), "z": round(ez), "how": how}
+        TRIG = "TOOLS/TOOLSTRIGGER"
+
+        def box(half, z0, z1):
+            return vm.prism([(ex - half, ey - half), (ex + half, ey - half), (ex + half, ey + half), (ex - half, ey + half)], z0, z1, TRIG, TRIG, TRIG, ret=True)
+
+        if campaign.get("lm_in"):
+            vm.entity("info_landmark", (sx, sy, sz), targetname=campaign["lm_in"])
+        if campaign.get("ramp"):
+            vm.entity("logic_script", (sx, sy, sz + 96), targetname="doom_ramp", vscripts=campaign["ramp"])
+        # supplies near the start; the first map hands out the guns
+        sup = [("weapon_ammo_spawn", 70, 0), ("weapon_pain_pills_spawn", -70, 0), ("weapon_first_aid_kit_spawn", 0, 70)]
+        if campaign.get("index", 1) == 1:
+            sup += [("weapon_smg_spawn", 0, -70), ("weapon_pumpshotgun_spawn", 70, 70)]
+        for cls, ox, oy in sup:
+            vm.entity(cls, (sx + ox, sy + oy, sz + 8), count="1")
+        vm.entity("weapon_ammo_spawn", (ex + 90, ey, ez + 8), count="1")
+        if campaign.get("finale"):
+            vm.entity("trigger_finale", (ex, ey, ez + 4), targetname="doom_finale", type="2", ScriptFile=campaign.get("finale_script", "doom_finale"),
+                      model="models/props/terror/hamradio.mdl", angles="0 0 0",
+                      conns=[("FinaleStart", "doom_ramp", "RunScriptCode", "DoomFin(1)", 0, -1),
+                             ("FinaleEscapeStarted", "doom_ramp", "RunScriptCode", "DoomFin(2)", 0, -1),
+                             ("FinaleEscapeStarted", "doom_vehicle", "Alpha", "255", 0, -1),
+                             ("FinaleEscapeStarted", "doom_escape_zone", "Enable", "", 0, -1),
+                             ("FinaleWon", "doom_ramp", "RunScriptCode", "DoomFin(3)", 0, -1)])
+            vm.entity("prop_dynamic", (ex + 140, ey, ez), targetname="doom_vehicle", model="models/props_vehicles/hmmwv.mdl", solid="0",
+                      rendermode="1", renderamt="0", angles="0 90 0")
+            vm.entity("trigger_multiple", None, targetname="doom_escape_zone", spawnflags="1", StartDisabled="1", entireteam="2", wait="1",
+                      brush=box(240, ez - 8, ez + 160),
+                      conns=[("OnEntireTeamStartTouch", "doom_finale", "FinaleEscapeFinished", "", 0, -1)])
+        else:
+            if campaign.get("lm_out"):
+                vm.entity("info_landmark", (ex, ey, ez + 8), targetname=campaign["lm_out"])
+            vm.entity("info_changelevel", None, map=campaign["next_map"], landmark=campaign.get("lm_out", ""), brush=box(112, ez - 8, ez + 128))
+            # the game ends a chapter when every survivor is in the exit area and its checkpoint door is shut
+            vm.entity("prop_door_rotating_checkpoint", (ex, ey + 130, ez), targetname="doom_exit_door",
+                      model="models/props_doors/checkpoint_door_01.mdl", spawnpos="0", distance="90", speed="200", returndelay="-1", hardware="1",
+                      angles="0 0 0")
+            vm.entity("trigger_multiple", None, targetname="doom_exit_close", spawnflags="1", entireteam="2", wait="1", brush=box(112, ez - 8, ez + 128),
+                      conns=[("OnEntireTeamStartTouch", "doom_exit_door", "Close", "", 0, -1)])
 
     # Doom pickups become L4D2 item spawns (medium skill, not multiplayer-only things)
     ITEMS = {2001: "weapon_pumpshotgun_spawn", 82: "weapon_autoshotgun_spawn", 2002: "weapon_smg_spawn",
@@ -562,7 +668,7 @@ def convert(lv: Level, out: str, scale: float, vscale: float, headroom: float, t
 
     vm.write(out)
     return {"level": lv.name, "floor_ceiling_slabs": slabs, "wall_slabs": walls, "sectors": len(lv.sectors),
-            "leaf_polygons": leaves, "lights": len(lit), "items": items, "stairs": stairs, "enemies": enemy_count, "scale": round(scale, 3), "brushes": len(vm.solids)}
+            "leaf_polygons": leaves, "lights": len(lit), "items": items, "stairs": stairs, "enemies": enemy_count, "scale": round(scale, 3), "brushes": len(vm.solids), "exit": exit_info}
 
 
 def main():
@@ -586,11 +692,13 @@ def main():
     ap.add_argument("--no-enemies", action="store_true", help="do not turn Doom monsters into infected")
     ap.add_argument("--nav-cfg", help="also write the in-game nav mesh script here (exec it, then press numpad + repeatedly)")
     ap.add_argument("--nav-seeds", type=int, default=10, help="how many walkable seeds the nav script marks (default 10)")
+    ap.add_argument("--campaign-json", help="make this level one map of a campaign: a JSON file with index, total, finale, next_map, lm_in, lm_out, ramp "
+                                            "(the exit becomes a level change with a checkpoint door; a finale map gets a radio, an escape vehicle and its zone)")
     ap.add_argument("--max-lights", type=int, default=900)
     a = ap.parse_args()
     lv = Level(Path(a.wad).read_bytes(), a.level)
     info = convert(lv, a.outfile, a.scale, a.vscale, a.headroom, a.theme, a.max_lights, a.wall, not a.no_merge, not a.no_detail, a.sky, not a.no_chain, a.brightness, not a.no_climb_help, a.merge_tol, a.min_area,
-                  not a.no_enemies, a.nav_cfg, a.nav_seeds)
+                  not a.no_enemies, a.nav_cfg, a.nav_seeds, json.loads(Path(a.campaign_json).read_text()) if a.campaign_json else None)
     print(info)
 
 
