@@ -53,7 +53,7 @@ def run(levels_dir: str, out: str, only: list[str] | None = None, skip_nav: bool
             r = json.loads(ln)
             if r.get("compiled"):
                 compiled[r["level"]] = {k: r[k] for k in ("level", "compiled", "mode", "attempts", "cfg", "convert") if k in r}
-            if (r.get("areas") if not skip_nav else r.get("compiled")):
+            if ((r.get("areas") or 0) >= 50 if not skip_nav else r.get("compiled")):
                 done.add(r["level"])
     wads = sorted(p for p in Path(levels_dir).glob("*.wad") if LEVEL_RE.match(p.stem))
     if only:

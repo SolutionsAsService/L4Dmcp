@@ -166,7 +166,7 @@ def nav_steps(ch: Channel, seeds: list[tuple[str, str, str]], analyze: bool = Tr
         steps.append("generated" if saved else "generate: no completion message")
         m = re.findall(r"Selected (\d+) areas", ch.text()[start:])
         areas_log = int(m[-1]) if m else None
-        if areas_log:
+        if areas_log and areas_log >= 50:  # a handful of areas means the seeds were marked before the game settled
             break
         ch.send(["nb_delete_all", "nav_edit 1"], 30)
     if analyze and saved and areas_log:
