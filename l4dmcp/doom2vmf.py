@@ -584,7 +584,9 @@ def convert(lv: Level, out: str, scale: float, vscale: float, headroom: float, t
                       model="models/props_doors/checkpoint_door_01.mdl", spawnpos="0", distance="90", speed="200", returndelay="-1", hardware="1",
                       angles="0 0 0")
             vm.entity("trigger_multiple", None, targetname="doom_exit_close", spawnflags="1", entireteam="2", wait="1", brush=box(112, ez - 8, ez + 128),
-                      conns=[("OnEntireTeamStartTouch", "doom_exit_door", "Close", "", 0, -1)])
+                      conns=[("OnEntireTeamStartTouch", "doom_exit_door", "Close", "", 0, -1),
+                             ("OnEntireTeamStartTouch", "doom_ramp", "CallScriptFunction", "DoomExitTeam", 0, -1),
+                             ("OnStartTouch", "doom_ramp", "CallScriptFunction", "DoomExitTouch", 0, -1)])
 
     # Doom pickups become L4D2 item spawns (medium skill, not multiplayer-only things)
     ITEMS = {2001: "weapon_pumpshotgun_spawn", 82: "weapon_autoshotgun_spawn", 2002: "weapon_smg_spawn",

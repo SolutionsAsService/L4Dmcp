@@ -39,7 +39,7 @@ def ramp(i: int, n: int) -> dict:
             "resp": round(50 - 25 * r), "tank": 0 if i < n - 1 else 1, "witch": 1 if i >= 2 else 0}
 
 
-def ramp_script(key: str, i: int, n: int) -> str:
+def ramp_script(key: str, i: int, n: int, next_map: str = "") -> str:
     p = ramp(i, n)
     return f"""// Doom campaign {key}, map {i} of {n}: Director settings. Written by l4dmcp.campaign.
 printl("DOOMRAMP {key} map {i} of {n}")
@@ -68,6 +68,23 @@ function DoomApply()
 }}
 DoomApply()
 EntFire("doom_ramp", "CallScriptFunction", "DoomApply", 8)
+function DoomExitTouch() {{ printl("DOOMEXIT one touched the exit") }}
+NEXT_MAP <- "{next_map}"
+function DoomExitTeam()
+{{
+	printl("DOOMEXIT whole team in the exit, door closing")
+	// the game's own level change (info_changelevel plus the checkpoint door) does not fire on every map, so after a
+	// grace period change the level from here: the team is in the exit and the door is shut
+	EntFire("doom_ramp", "CallScriptFunction", "DoomExitGo", 6)
+}}
+function DoomExitGo()
+{{
+	if (NEXT_MAP != "")
+	{{
+		printl("DOOMEXIT changing level to " + NEXT_MAP)
+		SendToServerConsole("changelevel " + NEXT_MAP)
+	}}
+}}
 function DoomFin(n)
 {{
 	printl("DOOMFINALE step " + n)
@@ -194,7 +211,7 @@ def write_support_files(key: str, content: Path) -> list[str]:
     written = []
     for i in range(1, n + 1):
         f = vs / f"doom_{key}_{i}.nut"
-        f.write_text(ramp_script(key, i, n))
+        f.write_text(ramp_script(key, i, n, map_name(key, spec["levels"][i]) if i < n else ""))
         written.append(str(f))
     (vs / "doom_finale.nut").write_text(FINALE_SCRIPT)
     written.append(str(vs / "doom_finale.nut"))
@@ -343,14 +360,20 @@ def verify(key: str, out: str, game_dir: str | None = None, finale_wait: int = 9
             want = ramp(i, n)["common"]
             row["ramp_ok"] = bool(ch.wait_for(rf"DOOMRAMP applied common={want}\b", 60, mark))
             ch.send(["sv_cheats 1", "director_start"], 30)
+            time.sleep(4)  # let the survivors settle before moving them
             ex = exits.get(f"{key}_{lv}")
             if i < n and ex:
                 (vs / "doom_vtele.nut").write_text(
                     'local p = null\nlocal n = 0\nwhile ((p = Entities.FindByClassname(p, "player")) != null)\n'
-                    f'\tif (p.IsValid() && p.GetZombieType() == 9) {{ p.SetOrigin(Vector({ex["x"]} + n * 20, {ex["y"]}, {ex["z"] + 16})); n++ }}\n')
+                    f'\tif (p.IsValid() && p.GetZombieType() == 9) {{ p.SetOrigin(Vector({ex["x"]} + (n % 2) * 24 - 12, {ex["y"]} + (n / 2) * 24, {ex["z"] + 4})); n++ }}\n')
                 mark = len(ch.text())
-                ch.send(["script_execute doom_vtele"], 30)
-                row["level_change_ok"] = bool(ch.wait_for(r"Host_Changelevel", 120, mark))
+                time.sleep(8 if i == 1 else 20)  # after a level change the bots take a while to join
+                row["level_change_ok"] = False
+                for _try in range(4):  # move the team into the exit; if a bot joined late, move them again
+                    ch.send(["script_execute doom_vtele"], 30)
+                    if ch.wait_for(r"Host_Changelevel", 40, mark):
+                        row["level_change_ok"] = True
+                        break
                 if not row["level_change_ok"]:
                     res.append(row)
                     break
