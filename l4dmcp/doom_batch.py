@@ -72,7 +72,8 @@ def run(levels_dir: str, out: str, only: list[str] | None = None, skip_nav: bool
     ch = None if skip_nav else nav.Channel(game_dir, None, True)
     if ch:
         ch.start()
-        time.sleep(25)
+        if not ch.wait_ready(300):
+            raise RuntimeError("the game's console never came up")
     try:
         with ThreadPoolExecutor(max_workers=1) as ex:
             def get(w: Path) -> dict:
@@ -98,18 +99,23 @@ def run(levels_dir: str, out: str, only: list[str] | None = None, skip_nav: bool
                 try:
                     if not ch.alive():
                         ch.start()
-                        time.sleep(25)
-                    mark = len(ch.text())
-                    ch.send([f"map {mapn}"], 30)
-                    if not ch.wait_for(r"Host_NewGame on map " + re.escape(mapn), 240, mark):
+                        ch.wait_ready(300)
+                    loaded = False
+                    for attempt in range(2):
+                        mark = len(ch.text())
+                        ch.send([f"map {mapn}"], 30)
+                        if ch.wait_for(r"Host_NewGame on map " + re.escape(mapn), 300, mark):
+                            loaded = True
+                            break
+                    if not loaded:
                         record({**c, "ok": False, "error": "map did not load"})
                         ch.stop()
                         continue
                     time.sleep(10)
-                    steps = nav.nav_steps(ch, nav.seeds_from_cfg(c["cfg"]))
+                    res = nav.nav_steps(ch, nav.seeds_from_cfg(c["cfg"]))
                     info = nav.nav_info(navfile)
-                    ok = bool(info.get("areas")) and bool(info.get("analyzed"))
-                    record({**c, "ok": ok, "steps": steps, "areas": info.get("areas"), "analyzed": info.get("analyzed")})
+                    ok = bool(res["areas_log"]) and bool(info.get("analyzed"))
+                    record({**c, "ok": ok, "steps": res["steps"], "areas": res["areas_log"], "analyzed": info.get("analyzed")})
                 except Exception as e:
                     record({**c, "ok": False, "error": f"nav crashed: {e}"[:300]})
                     ch.stop()

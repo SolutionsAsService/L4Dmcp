@@ -74,15 +74,37 @@ class Channel:
         return None
 
     def send(self, commands: list[str], timeout: float = 30) -> bool:
-        """Run one batch of console commands in the game. Returns True once the game has executed it."""
+        """Run one batch of console commands in the game, exactly once. Returns True once the game has run it.
+
+        The pump re-reads the feed file every few frames, so a plain batch can run several times before the driver
+        clears it, which breaks commands like nav_generate_incremental. So the batch is stored in an alias that
+        rebinds itself to a no-op when it runs: defining it again is harmless, calling it again does nothing.
+        Commands must not contain double quotes.
+        """
         self._n += 1
+        name = f"l4dmcp_go_{self._n}"
         tag = f"L4DMCP_DONE_{self._n}"
+        feed = self.cfg / f"{FEED}.cfg"
         before = len(self.text())
-        body = "\n".join(commands) + f"\necho {tag}\n"
-        (self.cfg / f"{FEED}.cfg").write_text(body)
-        ok = self.wait_for(re.escape(tag), timeout, before)
-        (self.cfg / f"{FEED}.cfg").write_text("")
+        feed.write_text('alias l4dmcp_noop ""\n'
+                        f'alias {name} "{";".join(commands)};echo {tag};alias {name} l4dmcp_noop"\n'
+                        f"echo {tag}_DEF\n")
+        if not self.wait_for(re.escape(tag + "_DEF"), timeout, before):
+            feed.write_text("")
+            return False
+        before = len(self.text())
+        feed.write_text(f"{name}\n")
+        ok = self.wait_for(re.escape(tag) + r"(?!_)", timeout, before)
+        feed.write_text("")
         return ok is not None
+
+    def wait_ready(self, timeout: float = 240) -> bool:
+        """Wait until the game's console is up and running the pump."""
+        t0 = time.time()
+        while time.time() - t0 < timeout and self.alive():
+            if self.send(["echo l4dmcp_ready"], 8):
+                return True
+        return False
 
     def stop(self) -> None:
         if self.alive():
@@ -117,29 +139,47 @@ def seeds_from_cfg(cfg: str | Path) -> list[tuple[str, str, str]]:
     return re.findall(r"setpos (\S+) (\S+) (\S+);", Path(cfg).read_text())
 
 
-def nav_steps(ch: Channel, seeds: list[tuple[str, str, str]], analyze: bool = True, step_timeout: int = 600) -> list[str]:
-    """Mark the seeds, generate, analyse and save the nav mesh of the map the channel's game is currently in."""
+def nav_steps(ch: Channel, seeds: list[tuple[str, str, str]], analyze: bool = True, step_timeout: int = 900) -> dict:
+    """Mark the seeds, generate, analyse and save the nav mesh of the map the channel's game is currently in.
+
+    Returns {"steps": [...], "areas_log": N}: N is the game's own "Selected N areas" line, the number to trust.
+    """
     steps: list[str] = []
-    if not ch.send(["sv_cheats 1", "z_debug 1", "director_stop", "nb_delete_all", "nav_edit 1"], 30):
-        return ["command channel did not answer"]
-    for x, y, z in seeds:
-        ch.send([f"setpos {x} {y} {z}", "setang 90 0 0"], 30)
-        time.sleep(1.2)
-        ch.send(["nav_mark_walkable"], 30)
-        time.sleep(0.8)
-    steps.append(f"marked {len(seeds)} seeds")
-    mark = len(ch.text())
-    ch.send(["nav_generate_incremental"], 30)
-    done = ch.wait_for(r"Generation complete!", step_timeout, mark)
-    steps.append("generated" if done else "generate: no completion message")
-    if analyze and done:
+    start = len(ch.text())
+    # a big map can still be loading when the first command arrives: retry before giving up
+    if not any(ch.send(["sv_cheats 1", "z_debug 1", "director_stop", "nb_delete_all", "nav_edit 1"], 60) for _ in range(4)):
+        return {"steps": ["command channel did not answer"], "areas_log": None}
+    areas_log = None
+    saved = None
+    for attempt, pause in enumerate((1.2, 3.0)):  # a loaded machine needs slower pacing: retry once if the mesh is empty
+        start = len(ch.text())
+        for x, y, z in seeds:
+            ch.send([f"setpos {x} {y} {z}", "setang 90 0 0"], 30)
+            time.sleep(pause)
+            ch.send(["nav_mark_walkable"], 30)
+            time.sleep(pause * 0.7)
+        steps.append(f"marked {len(seeds)} seeds" + (" (slow retry)" if attempt else ""))
+        mark = len(ch.text())
+        ch.send(["nav_generate_incremental"], 30)
+        done = ch.wait_for(r"Generation complete!", step_timeout, mark)
+        saved = done and ch.wait_for(r"Navigation map .* saved\.", 120, mark)
+        steps.append("generated" if saved else "generate: no completion message")
+        m = re.findall(r"Selected (\d+) areas", ch.text()[start:])
+        areas_log = int(m[-1]) if m else None
+        if areas_log:
+            break
+        ch.send(["nb_delete_all", "nav_edit 1"], 30)
+    if analyze and saved and areas_log:
         mark = len(ch.text())
         ch.send(["nav_analyze"], 30)
-        done2 = ch.wait_for(r"(Analysis complete|analysis complete|Finished|saved)", step_timeout, mark)
+        # analysis ends with "Finding light intensity...DONE" and then the mesh is saved
+        done2 = ch.wait_for(r"(?s)Finding light intensity\.\.\.DONE.*?Navigation map .* saved\.", step_timeout, mark)
         steps.append("analysed" if done2 else "analyze: no completion message")
+        time.sleep(3)
+    elif not analyze:
         ch.send(["nav_save"], 30)
         time.sleep(3)
-    return steps
+    return {"steps": steps, "areas_log": areas_log}
 
 
 def build_nav(map_name: str, seeds: list[tuple[str, str, str]], game_dir: str | None = None, analyze: bool = True,
@@ -161,9 +201,11 @@ def build_nav(map_name: str, seeds: list[tuple[str, str, str]], game_dir: str | 
         if not ch.wait_for(r"Host_NewGame on map", load_timeout):
             return {"ok": False, "error": "the map did not load", "log": ch.text()[-1500:]}
         time.sleep(10)  # let the player spawn and the first frames run
-        steps = nav_steps(ch, seeds, analyze, step_timeout)
+        res = nav_steps(ch, seeds, analyze, step_timeout)
         info = nav_info(nav)
-        return {"ok": bool(info.get("areas")), "nav": str(nav), "steps": steps, **info}
+        areas = res["areas_log"] or info.get("areas")
+        ok = bool(res["areas_log"]) and (info.get("analyzed") or not analyze)
+        return {"ok": ok, "nav": str(nav), "steps": res["steps"], **{**info, "areas": areas}}
     finally:
         if not keep_open:
             ch.stop()

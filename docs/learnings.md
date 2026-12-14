@@ -56,3 +56,10 @@ L4D2 needs a nav mesh for infected and bots to work. Generate it in game: `sv_ch
 - **A semicolon ends a console command**, so VScript one-liners with `;` break. Put the script in `scripts/vscripts/<name>.nut` and run it with `script_execute <name>`.
 - **`z_spawn_old zombie` fails on these maps** ("Couldn't find a zombie Spawn position in 5 tries"): its spawn rules want hidden, out-of-sight spots. Place `infected` entities in the map instead.
 - **Not proven:** an infected chasing a human player across the mesh. Survivor bots do walk it.
+
+## Batch nav lessons (68 Freedoom levels)
+- **A command batch must run exactly once.** The pump re-reads the feed every few frames, so a plain batch can run several times before it is cleared. `nav_generate_incremental` run twice overwrote a good mesh with an empty one ("Selected 0 areas"). Fix: store each batch in an alias that rebinds itself to a no-op when it runs.
+- **Analysis ends with "Finding light intensity...DONE" then "Navigation map ... saved."** There is no map reload. Waiting for a reload hangs forever.
+- **Trust the game's "Selected N areas" line**, not a parse of the .nav header, which varies with the place table.
+- **Do not compile while the game builds a mesh.** Background `vbsp`/`vrad` slows the game's frames and the seed timing breaks: 9 of the first 20 levels came out empty, while E2M1 gave 1,759 analysed areas when run alone. Compile everything first, then run the nav pass alone. The driver also retries once with slower pacing when a mesh is empty.
+- **First command after a map change can be lost** while a big map is still loading; retry it.
