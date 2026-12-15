@@ -83,3 +83,10 @@ Everything here was measured in the game, not read from documentation.
 - A VMF connection value cannot contain double quotes (`RunScriptCode` with `printl("x")` makes `vbsp` stop with "unexpected symbol"); call a named function with `CallScriptFunction` instead. A failed compile leaves the previous `.bsp` in place, so check the compile result before testing.
 - Teleporting survivors with `SetOrigin` only counts if they have settled: wait about 4 seconds after `director_start`, and after a level change about 20 (the bots join late). A 2 x 2 grid of 24 units, 4 units above the floor, keeps all four inside the trigger; a row of four left one outside.
 - Result of `python -m l4dmcp.campaign <ep> <levels> --out <dir> --verify`, which plays a built campaign unattended: ep1, ep2 and ep3 all pass (every ramp applied, four level changes each, the finale started and spawned waves: 1, 12 and 14 infected seen at the first check). The finale was driven by `ForceFinaleStart` after `warp_all_survivors_to_finale`, not by a player using the radio.
+
+## Judging a finale by its peak, not its first sample
+
+`campaign --verify` used to stop sampling at the first nonzero infected count, so Episode 1's finale showed "1" while it was
+really fine. It now samples the whole window (every 6 s for 120 s) and judges the peak (`--min-peak`, default 8).
+Measured: ep1's finale series is 0, 21, 6, 2, 4, 29, 7, 4 ... with a peak of 29. Waves come in bursts, so one sample says little.
+`--finale-only` loads the last map directly and checks only the finale (about 3 minutes instead of the whole playthrough).

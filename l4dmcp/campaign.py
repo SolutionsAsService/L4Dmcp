@@ -333,18 +333,22 @@ printl("DOOMPROBE common=" + common + " special=" + special)
 """
 
 
-def verify(key: str, out: str, game_dir: str | None = None, finale_wait: int = 90) -> dict:
+def verify(key: str, out: str, game_dir: str | None = None, finale_wait: int = 120, finale_only: bool = False,
+           min_peak: int = 8) -> dict:
     """Play a built campaign through in the game, unattended: walk the survivors into each map's exit and check the game
-    changes level, that the Director script sets the ramp on each map, and that the finale starts and spawns waves."""
+    changes level, that the Director script sets the ramp on each map, and that the finale starts and spawns waves.
+    The finale is sampled for the whole window and judged on its peak infected count (min_peak), not on the first sighting.
+    finale_only loads the last map directly and checks just the finale."""
     spec = CAMPAIGNS[key]
     levels = spec["levels"]
     n = len(levels)
+    first = n if finale_only else 1
     exits = {}
     for ln in (Path(out) / key / "results.jsonl").read_text().splitlines():
         r = json.loads(ln)
         if (r.get("convert") or {}).get("exit"):
             exits[r["level"]] = r["convert"]["exit"]
-    ch = nav.Channel(game_dir, map_name(key, levels[0]), True)
+    ch = nav.Channel(game_dir, map_name(key, levels[first - 1]), True)
     vs = ch.content / "scripts" / "vscripts"
     (vs / "doom_probe.nut").write_text(PROBE_SCRIPT)
     res: list[dict] = []
@@ -355,7 +359,7 @@ def verify(key: str, out: str, game_dir: str | None = None, finale_wait: int = 9
         time.sleep(12)
         ch.wait_ready(120)
         mark = 0
-        for i, lv in enumerate(levels, 1):
+        for i, lv in list(enumerate(levels, 1))[first - 1:]:
             row: dict = {"map": map_name(key, lv)}
             want = ramp(i, n)["common"]
             row["ramp_ok"] = bool(ch.wait_for(rf"DOOMRAMP applied common={want}\b", 60, mark))
@@ -384,19 +388,20 @@ def verify(key: str, out: str, game_dir: str | None = None, finale_wait: int = 9
                 time.sleep(3)
                 ch.send(["ent_fire doom_finale ForceFinaleStart"], 30)
                 row["finale_started"] = bool(ch.wait_for(r"DOOMFINALE step 1", 40, mark))
-                seen, t0 = 0, time.time()
-                while time.time() - t0 < finale_wait and not seen:
-                    time.sleep(8)
+                series, t0 = [], time.time()
+                while time.time() - t0 < finale_wait:
+                    time.sleep(6)
                     m2 = len(ch.text())
                     ch.send(["script_execute doom_probe"], 30)
                     time.sleep(1.5)
                     found = re.findall(r"DOOMPROBE common=(\d+) special=(\d+)", ch.text()[m2:])
                     if found:
-                        seen = int(found[-1][0]) + int(found[-1][1])
-                row["finale_spawns"] = seen
+                        series.append(int(found[-1][0]) + int(found[-1][1]))
+                row["finale_series"] = series
+                row["finale_spawns"] = max(series, default=0)  # the peak over the whole window
             res.append(row)
-        ok = len(res) == n and all(r.get("ramp_ok") and r.get("level_change_ok", True) for r in res) and \
-            res[-1].get("finale_started") and res[-1].get("finale_spawns", 0) > 0
+        ok = len(res) == n - first + 1 and all(r.get("ramp_ok") and r.get("level_change_ok", True) for r in res) and \
+            res[-1].get("finale_started") and res[-1].get("finale_spawns", 0) >= min_peak
         return {"ok": bool(ok), "campaign": key, "maps": res}
     finally:
         ch.stop()
@@ -412,12 +417,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--force", action="store_true", help="rebuild even maps already built")
     ap.add_argument("--verify", action="store_true", help="after building (or instead, if all is built), play the campaign through in the game and report")
     ap.add_argument("--only", help="comma-separated levels to (re)build, e.g. e1m8")
+    ap.add_argument("--finale-only", action="store_true", help="with --verify: load the last map and check only the finale")
+    ap.add_argument("--min-peak", type=int, default=8, help="with --verify: infected the finale must reach at its peak")
     ap.add_argument("--game-dir")
     a = ap.parse_args(argv)
     r = build(a.campaign, a.levels_dir, a.out, a.game_dir, a.skip_nav, a.brightness, a.force, a.only.split(",") if a.only else None)
     print(json.dumps(r, indent=2))
     if a.verify and r["ok"]:
-        v = verify(a.campaign, a.out, a.game_dir)
+        v = verify(a.campaign, a.out, a.game_dir, finale_only=a.finale_only, min_peak=a.min_peak)
         print(json.dumps(v, indent=2))
         return 0 if v["ok"] else 1
     return 0 if r["ok"] else 1
