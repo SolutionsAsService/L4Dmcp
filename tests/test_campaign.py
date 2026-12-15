@@ -70,13 +70,13 @@ class CampaignTests(unittest.TestCase):
             self.assertEqual(len(vtf), 80 + 256 * 128 * 4)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class CarryOver(unittest.TestCase):
     def test_ramp_script_saves_and_restores_survivors(self):
         t = campaign.ramp_script("ep2", 2, 5, "doom/ep2_e2m3")
         for needle in ("function DoomSave()", "SaveTable(\"doom_carry\"", "RestoreTable(\"doom_carry\"", "DOOMCARRY restored"):
             self.assertIn(needle, t)
-        self.assertLess(t.index("DoomSave()\n\t\tprintl"), t.index("changelevel"))
+        self.assertLess(t.index("DoomSave()\n\t\tprintl"), t.index("SendToServerConsole"))
+
+
+if __name__ == "__main__":
+    unittest.main()
