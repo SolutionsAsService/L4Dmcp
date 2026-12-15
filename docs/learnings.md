@@ -90,3 +90,11 @@ Everything here was measured in the game, not read from documentation.
 really fine. It now samples the whole window (every 6 s for 120 s) and judges the peak (`--min-peak`, default 8).
 Measured: ep1's finale series is 0, 21, 6, 2, 4, 29, 7, 4 ... with a peak of 29. Waves come in bursts, so one sample says little.
 `--finale-only` loads the last map directly and checks only the finale (about 3 minutes instead of the whole playthrough).
+
+## Carrying health and gear across a script level change
+
+The script `changelevel` drops the survivors' gear. `DoomSave()` (run just before `changelevel`) stores each survivor's health
+and inventory by name with `SaveTable("doom_carry", t)`; the next map's script calls `RestoreTable` at 12 s and 30 s (bots join late)
+and `GiveItem`s into empty slots, lowering health to the saved value. Measured on ep2, all four changes: "saved 4 survivors",
+"restored 4 survivors" every time (2, 2, 0 and 3 items given; the test bots rarely pick anything up). The table survives `changelevel`.
+`--verify` now requires `DOOMCARRY restored` on every map after the first. Not measured: a human's weapon upgrades and temp health.

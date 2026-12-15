@@ -77,10 +77,59 @@ function DoomExitTeam()
 	// grace period change the level from here: the team is in the exit and the door is shut
 	EntFire("doom_ramp", "CallScriptFunction", "DoomExitGo", 6)
 }}
+// carry the survivors' health and gear to the next map (a script level change does not do it by itself)
+function DoomSave()
+{{
+	local t = {{}}
+	local p = null
+	while ((p = Entities.FindByClassname(p, "player")) != null)
+	{{
+		if (!p.IsValid() || p.GetZombieType() != 9) continue
+		local gear = {{}}
+		local inv = {{}}
+		GetInvTable(p, inv)
+		foreach (slot, ent in inv)
+			if (ent != null && ent.IsValid()) gear[slot] <- ent.GetClassname()
+		t[p.GetPlayerName()] <- {{ hp = p.GetHealth(), gear = gear }}
+	}}
+	SaveTable("doom_carry", t)
+	printl("DOOMCARRY saved " + t.len() + " survivors")
+}}
+DONE <- {{}}
+function DoomRestore()
+{{
+	local t = {{}}
+	RestoreTable("doom_carry", t)
+	if (t.len() == 0) return
+	local p = null
+	local n = 0
+	local gave = 0
+	while ((p = Entities.FindByClassname(p, "player")) != null)
+	{{
+		if (!p.IsValid() || p.GetZombieType() != 9) continue
+		local name = p.GetPlayerName()
+		if (name in DONE || !(name in t)) continue
+		local inv = {{}}
+		GetInvTable(p, inv)
+		foreach (slot, cls in t[name].gear)
+		{{
+			if (slot in inv && inv[slot] != null) continue  // already holds something there (the map's starting pistol)
+			p.GiveItem(cls.slice(7))  // "weapon_rifle" -> "rifle"
+			gave++
+		}}
+		if (t[name].hp > 0 && t[name].hp < p.GetHealth()) p.SetHealth(t[name].hp)
+		DONE[name] <- true
+		n++
+	}}
+	if (n > 0) printl("DOOMCARRY restored " + n + " survivors, gave " + gave + " items")
+}}
+EntFire("doom_ramp", "CallScriptFunction", "DoomRestore", 12)
+EntFire("doom_ramp", "CallScriptFunction", "DoomRestore", 30)
 function DoomExitGo()
 {{
 	if (NEXT_MAP != "")
 	{{
+		DoomSave()
 		printl("DOOMEXIT changing level to " + NEXT_MAP)
 		SendToServerConsole("changelevel " + NEXT_MAP)
 	}}
@@ -363,6 +412,8 @@ def verify(key: str, out: str, game_dir: str | None = None, finale_wait: int = 1
             row: dict = {"map": map_name(key, lv)}
             want = ramp(i, n)["common"]
             row["ramp_ok"] = bool(ch.wait_for(rf"DOOMRAMP applied common={want}\b", 60, mark))
+            if i > 1:
+                row["carry_ok"] = bool(ch.wait_for(r"DOOMCARRY restored [1-9]", 60, mark))
             ch.send(["sv_cheats 1", "director_start"], 30)
             time.sleep(4)  # let the survivors settle before moving them
             ex = exits.get(f"{key}_{lv}")
@@ -400,7 +451,7 @@ def verify(key: str, out: str, game_dir: str | None = None, finale_wait: int = 1
                 row["finale_series"] = series
                 row["finale_spawns"] = max(series, default=0)  # the peak over the whole window
             res.append(row)
-        ok = len(res) == n - first + 1 and all(r.get("ramp_ok") and r.get("level_change_ok", True) for r in res) and \
+        ok = len(res) == n - first + 1 and all(r.get("ramp_ok") and r.get("level_change_ok", True) and r.get("carry_ok", True) for r in res) and \
             res[-1].get("finale_started") and res[-1].get("finale_spawns", 0) >= min_peak
         return {"ok": bool(ok), "campaign": key, "maps": res}
     finally:
