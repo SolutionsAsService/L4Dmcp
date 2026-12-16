@@ -34,8 +34,17 @@ class Channel:
         self.proc: subprocess.Popen | None = None
         self._n = 0
         self._pos = 0
+        self.max_seconds = 20 * 60  # hard cap on one game session
+        self.deadline = float("inf")
+        self.expired = False
 
     def start(self) -> None:
+        # Only one copy of the game can use a Steam account at a time: starting a second one makes Steam drop the
+        # player's own session ("no Steam login"). So never start while any copy is already running.
+        if game_running():
+            raise RuntimeError("left4dead2.exe is already running: close the game first (a second copy would kick the "
+                               "player's own session off their Steam account)")
+        self.deadline = time.time() + self.max_seconds
         self.cfg.mkdir(parents=True, exist_ok=True)
         (self.cfg / f"{FEED}.cfg").write_text("")
         (self.cfg / f"{PUMP}.cfg").write_text(
@@ -52,6 +61,9 @@ class Channel:
         self.proc = subprocess.Popen([str(self.game / "left4dead2.exe"), *args], cwd=str(self.game))
 
     def alive(self) -> bool:
+        if self.proc is not None and self.proc.poll() is None and time.time() > self.deadline:
+            self.proc.kill()  # hard wall-clock cap: never leave a game window running for no reason
+            self.expired = True
         return self.proc is not None and self.proc.poll() is None
 
     def text(self) -> str:
@@ -109,6 +121,13 @@ class Channel:
     def stop(self) -> None:
         if self.alive():
             self.proc.kill()
+
+
+def game_running() -> bool:
+    """True when any left4dead2.exe is running (ours or the player's)."""
+    import subprocess as sp
+    out = sp.run(["tasklist", "/FI", "IMAGENAME eq left4dead2.exe", "/NH"], capture_output=True, text=True).stdout
+    return "left4dead2.exe" in out.lower()
 
 
 def nav_info(path: str | Path) -> dict:

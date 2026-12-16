@@ -24,6 +24,8 @@ CAMPAIGNS = {
             "blurb": "Five Freedoom levels from the second episode, harder than the first."},
     "ep3": {"title": "Inferno", "levels": ["e3m1", "e3m2", "e3m3", "e3m4", "e3m8"],
             "blurb": "Five Freedoom levels from the third episode, the worst of it."},
+    "ep4": {"title": "Hell on Earth", "levels": ["map01", "map02", "map03", "map05", "map08"],
+            "blurb": "Five Freedoom Phase 2 levels: the city above ground, built tight and mean."},
 }
 
 
@@ -205,7 +207,7 @@ def mission_text(key: str, spec: dict) -> str:
 '''
 
 
-ART = {"ep1": ((120, 255, 90), (40, 12, 8)), "ep2": ((255, 120, 70), (50, 8, 8)), "ep3": ((200, 110, 255), (30, 8, 28))}
+ART = {"ep1": ((120, 255, 90), (40, 12, 8)), "ep2": ((255, 120, 70), (50, 8, 8)), "ep3": ((200, 110, 255), (30, 8, 28)), "ep4": ((255, 220, 70), (34, 22, 6))}
 
 
 def vtf_bgra(width: int, height: int, rgba: bytes) -> bytes:
@@ -383,7 +385,7 @@ printl("DOOMPROBE common=" + common + " special=" + special)
 
 
 def verify(key: str, out: str, game_dir: str | None = None, finale_wait: int = 120, finale_only: bool = False,
-           min_peak: int = 8) -> dict:
+           min_peak: int = 8, start: int = 1, max_minutes: int = 25) -> dict:
     """Play a built campaign through in the game, unattended: walk the survivors into each map's exit and check the game
     changes level, that the Director script sets the ramp on each map, and that the finale starts and spawns waves.
     The finale is sampled for the whole window and judged on its peak infected count (min_peak), not on the first sighting.
@@ -391,13 +393,14 @@ def verify(key: str, out: str, game_dir: str | None = None, finale_wait: int = 1
     spec = CAMPAIGNS[key]
     levels = spec["levels"]
     n = len(levels)
-    first = n if finale_only else 1
+    first = n if finale_only else max(1, start)
     exits = {}
     for ln in (Path(out) / key / "results.jsonl").read_text().splitlines():
         r = json.loads(ln)
         if (r.get("convert") or {}).get("exit"):
             exits[r["level"]] = r["convert"]["exit"]
     ch = nav.Channel(game_dir, map_name(key, levels[first - 1]), True)
+    ch.max_seconds = max_minutes * 60
     vs = ch.content / "scripts" / "vscripts"
     (vs / "doom_probe.nut").write_text(PROBE_SCRIPT)
     res: list[dict] = []
@@ -424,11 +427,15 @@ def verify(key: str, out: str, game_dir: str | None = None, finale_wait: int = 1
                 mark = len(ch.text())
                 time.sleep(8 if i == 1 else 20)  # after a level change the bots take a while to join
                 row["level_change_ok"] = False
+                t_try = time.time()
                 for _try in range(4):  # move the team into the exit; if a bot joined late, move them again
                     ch.send(["script_execute doom_vtele"], 30)
                     if ch.wait_for(r"Host_Changelevel", 40, mark):
                         row["level_change_ok"] = True
                         break
+                if not row["level_change_ok"]:  # a heavy map can be slow to act on the exit: give it one more wait
+                    row["level_change_ok"] = bool(ch.wait_for(r"Host_Changelevel", 120, mark))
+                row["change_seconds"] = round(time.time() - t_try)
                 if not row["level_change_ok"]:
                     res.append(row)
                     break
@@ -470,12 +477,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--only", help="comma-separated levels to (re)build, e.g. e1m8")
     ap.add_argument("--finale-only", action="store_true", help="with --verify: load the last map and check only the finale")
     ap.add_argument("--min-peak", type=int, default=8, help="with --verify: infected the finale must reach at its peak")
+    ap.add_argument("--start", type=int, default=1, help="with --verify: first map to play (1 to 5)")
+    ap.add_argument("--max-minutes", type=int, default=25, help="with --verify: hard cap on the game session")
     ap.add_argument("--game-dir")
     a = ap.parse_args(argv)
     r = build(a.campaign, a.levels_dir, a.out, a.game_dir, a.skip_nav, a.brightness, a.force, a.only.split(",") if a.only else None)
     print(json.dumps(r, indent=2))
     if a.verify and r["ok"]:
-        v = verify(a.campaign, a.out, a.game_dir, finale_only=a.finale_only, min_peak=a.min_peak)
+        v = verify(a.campaign, a.out, a.game_dir, finale_only=a.finale_only, min_peak=a.min_peak,
+                   start=a.start, max_minutes=a.max_minutes)
         print(json.dumps(v, indent=2))
         return 0 if v["ok"] else 1
     return 0 if r["ok"] else 1

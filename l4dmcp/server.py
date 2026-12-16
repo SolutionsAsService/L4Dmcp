@@ -95,8 +95,8 @@ TOOLS = {
         "turned into a level change to the next map (checkpoint door and all), a Director script that ramps the infected "
         "up map by map, and a radio finale with waves, tanks and an escape vehicle on the last one. Compiles every map, "
         "builds the nav meshes (opens the game; no other copy may run), tags the finale area and writes the mission file, "
-        "its menu card and the scripts. Built-in campaigns: ep1, ep2, ep3 (Freedoom episodes). Resumable.",
-        {**S(campaign=STR("ep1, ep2 or ep3"), levels_dir=STR("Folder of single-level .wad files, e.g. freedoom/levels"),
+        "its menu card and the scripts. Built-in campaigns: ep1, ep2, ep3 (Freedoom episodes) and ep4 (Freedoom Phase 2). Resumable.",
+        {**S(campaign=STR("ep1, ep2, ep3 or ep4"), levels_dir=STR("Folder of single-level .wad files, e.g. freedoom/levels"),
              out=STR("Working folder for builds and results (use a big drive)"),
              skip_nav=BOOL("Compile only, no game window (maps load but infected cannot move until the nav pass runs)"),
              force=BOOL("Rebuild maps that are already built"), game_dir=STR("Override the game folder")),
