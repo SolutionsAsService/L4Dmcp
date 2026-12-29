@@ -278,6 +278,28 @@ def generate_map(generator_dir: str, tilesdir: str = "tiles/corridor", tilecount
             "log": (p.stdout + p.stderr).strip().splitlines()[-8:]}
 
 
+def image_to_map(generator_dir: str, image: str, outfile: str = "picture.vmf", mode: str = "auto", invert: bool = False,
+                 max_size: int = 160) -> dict:
+    """Run L4D2MapGenerator's image2vmf.py: a picture file or http(s) link becomes a playable .vmf."""
+    script = Path(generator_dir) / "image2vmf.py"
+    if not script.exists():
+        return {"ok": False, "error": f"{script} not found. Clone https://github.com/SolutionsAsService/L4D2MapGenerator"}
+    if not re.match(r"(?i)https?://", image):
+        image = str(Path(image).resolve())
+        if not Path(image).is_file():
+            return {"ok": False, "error": f"{image} is not a file or an http(s) link"}
+    out = Path(outfile).resolve()
+    args = [sys.executable, str(script.resolve()), "--mode", mode, "--max-size", str(int(max_size))]
+    args += (["--invert"] if invert else []) + ["--", image, str(out)]
+    p = subprocess.run(args, capture_output=True, text=True, errors="replace", timeout=600)
+    ok = p.returncode == 0 and out.exists()
+    result = {"ok": ok, "log": (p.stdout + p.stderr).strip().splitlines()[-6:]}
+    if ok:
+        stem = out.with_suffix("")
+        result.update(outfile=str(out), preview=f"{stem}_preview.png", nav_cfg=f"{stem}_nav.cfg")
+    return result
+
+
 # ---------------------------------------------------------------- Doom levels
 def doom_levels(wad: str) -> dict:
     """List the levels in a Doom, Doom II or Freedoom WAD and whether each has BSP nodes (needed to convert)."""

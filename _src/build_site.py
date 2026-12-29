@@ -24,7 +24,7 @@ GROUND, PANEL = "#0E120D", "#1A2018"
 
 PAGES = [  # file, nav label, category, title, description
     ("index.html", "Home", None, "L4Dmcp: build Left 4 Dead 2 maps from code", "An MCP server that finds, converts, compiles and runs Left 4 Dead 2 maps, and turns Doom levels into playable L4D2 maps."),
-    ("tools.html", "Tools", "tools", "The fourteen tools", "Every L4Dmcp tool, what it takes and what it returns."),
+    ("tools.html", "Tools", "tools", "The fifteen tools", "Every L4Dmcp tool, what it takes and what it returns."),
     ("doom.html", "Doom", "doom", "Doom levels in L4D2", "How a Doom WAD becomes an L4D2 map: floors, walls, spawns, enemies, crate stairs, lights and a nav script."),
     ("compile.html", "Compile", "compile", "Compile and run", "vbsp, vvis and vrad from one call, then the game and its console log."),
     ("learned.html", "Learned", "learned", "What we learned", "The dead ends and the fixes: tools that crash, vbsp limits, lighting, nav meshes."),
@@ -266,11 +266,11 @@ def page_index() -> str:
 </div></section>"""
     body = f"""
 <h2>What it is</h2>
-<p>L4Dmcp is a Model Context Protocol server for modding Left 4 Dead 2 maps. An AI assistant, or any MCP client, can call its fourteen tools to do what used to take a day of dead ends: find the install, check the compile tools, build a map, load it in the game and read what the engine thought of it.</p>
+<p>L4Dmcp is a Model Context Protocol server for modding Left 4 Dead 2 maps. An AI assistant, or any MCP client, can call its fifteen tools to do what used to take a day of dead ends: find the install, check the compile tools, build a map, load it in the game and read what the engine thought of it.</p>
 <p>It grew out of getting a procedurally generated campaign map to compile and run in the real game, then pointing the same pipeline at Doom. It has no dependencies beyond Python and runs over standard input and output.</p>
 <h2>Where to go</h2>
 <div class="cards">
-<a class="card" style="--c:var(--tools)" href="tools.html"><b>Tools</b>The fourteen tools, their inputs and what they return.</a>
+<a class="card" style="--c:var(--tools)" href="tools.html"><b>Tools</b>The fifteen tools, their inputs and what they return.</a>
 <a class="card" style="--c:var(--doom)" href="doom.html"><b>Doom</b>How a WAD becomes a map, and how {f['levels_ok']} of {f['levels']} Freedoom levels compiled.</a>
 <a class="card" style="--c:var(--compile)" href="compile.html"><b>Compile</b>One call from a VMF to a map you can load.</a>
 <a class="card" style="--c:var(--learned)" href="learned.html"><b>Learned</b>The tools that crash, the limits that bite, and the fixes.</a>
@@ -285,6 +285,7 @@ def page_index() -> str:
 
 def page_tools() -> str:
     rows = [
+        ("l4d_image_to_map", "generator_dir, image, outfile?", "Turns a picture or a link into a playable map."),
         ("l4d_install_addon", "vpk, game_dir?", "Copies an addon VPK into the game’s addons folder."),
         ("l4d_vpk_list", "vpk, filter?, limit?", "Lists the files in a VPK without extracting."),
         ("l4d_vpk_extract", "vpk, out, filter?, overwrite?", "Extracts matching files into a folder you name, CRC-checked."),
@@ -302,7 +303,7 @@ def page_tools() -> str:
     ]
     tr = "".join(f"<tr><td><code>{a}</code></td><td>{e(b)}</td><td>{e(c)}</td></tr>" for a, b, c in rows)
     body = f"""
-<p>All fourteen tools take and return JSON over the standard MCP protocol. A <code>?</code> marks an optional input. Paths are Windows or POSIX paths on the machine that runs the server.</p>
+<p>All fifteen tools take and return JSON over the standard MCP protocol. A <code>?</code> marks an optional input. Paths are Windows or POSIX paths on the machine that runs the server.</p>
 <div class="tw"><table><thead><tr><th>Tool</th><th>Inputs</th><th>What you get</th></tr></thead><tbody>{tr}</tbody></table></div>
 <div class="note"><b>Two tools touch the outside world.</b> <code>l4d_compile_map</code> and <code>l4d_doom_build</code> write the compiled map into the game’s <code>left4dead2/maps</code> folder, and <code>l4d_doom_build</code> also writes a nav script into <code>left4dead2/cfg</code>. <code>l4d_run_map</code> starts the game. Nothing else leaves the folders you name.</div>
 <h2>Calling them</h2>

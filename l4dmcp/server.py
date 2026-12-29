@@ -47,6 +47,15 @@ TOOLS = {
          "required": ["map_name"]},
         lambda a: l4d.run_map(a["map_name"], a.get("seconds", 75), a.get("windowed", True), a.get("game_dir"), a.get("mode")),
     ),
+    "l4d_image_to_map": (
+        "Turn any picture (file or http/https link) into a playable .vmf with start, finale, supplies and a preview PNG, using "
+        "L4D2MapGenerator. Then l4d_compile_map and l4d_nav_build.",
+        {**S(generator_dir=STR("Folder of a L4D2MapGenerator clone"), image=STR("Picture file or http(s) link"), outfile=STR("The .vmf to write"),
+             mode=STR("auto (default), plan or photo"), invert=BOOL("Swap walls and floor"), max_size=INT("Detail: longest side in cells (default 160)")),
+         "required": ["generator_dir", "image"]},
+        lambda a: l4d.image_to_map(a["generator_dir"], a["image"], a.get("outfile", "picture.vmf"), a.get("mode", "auto"),
+                                   a.get("invert", False), a.get("max_size", 160)),
+    ),
     "l4d_install_addon": (
         "Copy an addon .vpk (a mod or game mode) into left4dead2/addons, replacing one of the same name. Then use l4d_run_map with its mode.",
         {**S(vpk=STR("Path to the .vpk"), game_dir=STR("Override the game folder")), "required": ["vpk"]},
