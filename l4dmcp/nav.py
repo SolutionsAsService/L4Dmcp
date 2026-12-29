@@ -158,7 +158,8 @@ def seeds_from_cfg(cfg: str | Path) -> list[tuple[str, str, str]]:
     return re.findall(r"setpos (\S+) (\S+) (\S+);", Path(cfg).read_text())
 
 
-def nav_steps(ch: Channel, seeds: list[tuple[str, str, str]], analyze: bool = True, step_timeout: int = 900) -> dict:
+def nav_steps(ch: Channel, seeds: list[tuple[str, str, str]], analyze: bool = True, step_timeout: int = 900,
+              finale: bool = False) -> dict:
     """Mark the seeds, generate, analyse and save the nav mesh of the map the channel's game is currently in.
 
     Returns {"steps": [...], "areas_log": N}: N is the game's own "Selected N areas" line, the number to trust.
@@ -198,7 +199,25 @@ def nav_steps(ch: Channel, seeds: list[tuple[str, str, str]], analyze: bool = Tr
     elif not analyze:
         ch.send(["nav_save"], 30)
         time.sleep(3)
+    if finale and areas_log:
+        mark_finale(ch, seeds)
+        steps.append("finale area marked")
     return {"steps": steps, "areas_log": areas_log}
+
+
+def mark_finale(ch: Channel, seeds: list[tuple[str, str, str]]) -> None:
+    """The Director only runs a finale where the nav mesh has FINALE areas, and it spawns the waves out of sight of the
+    survivors, so the whole mesh is tagged. The mesh comes in separate pieces: flood-select from every seed, then mark."""
+    ch.send(["nav_edit 1", "nav_clear_selected_set"], 30)
+    for x, y, z in seeds:
+        ch.send([f"setpos {x} {y} {z}", "setang 90 0 0"], 30)
+        time.sleep(1.5)
+        ch.send(["nav_flood_select"], 30)
+        time.sleep(1.5)
+    ch.send(["mark finale"], 30)
+    time.sleep(1)
+    ch.send(["nav_save"], 30)
+    time.sleep(3)
 
 
 def build_nav(map_name: str, seeds: list[tuple[str, str, str]], game_dir: str | None = None, analyze: bool = True,
@@ -220,7 +239,8 @@ def build_nav(map_name: str, seeds: list[tuple[str, str, str]], game_dir: str | 
         if not ch.wait_for(r"Host_NewGame on map", load_timeout):
             return {"ok": False, "error": "the map did not load", "log": ch.text()[-1500:]}
         time.sleep(10)  # let the player spawn and the first frames run
-        res = nav_steps(ch, seeds, analyze, step_timeout)
+        script = ch.content / "scripts" / "vscripts" / f"{map_name}_finale.nut"
+        res = nav_steps(ch, seeds, analyze, step_timeout, finale=script.exists())
         info = nav_info(nav)
         areas = res["areas_log"] or info.get("areas")
         ok = bool(res["areas_log"]) and (info.get("analyzed") or not analyze)

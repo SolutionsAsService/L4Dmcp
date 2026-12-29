@@ -161,6 +161,12 @@ def compile_map(vmf: str, install: bool = True, fast: bool = True, final: bool =
         shutil.copy2(bsp, dest)
         result["installed"] = str(dest)
         result["map_name"] = dest.stem
+        script = vmf_path.with_name(base.name + "_finale.nut")
+        if script.exists():  # a generated map's finale script; nav_build marks FINALE areas when it is there
+            scripts = Path(content) / "scripts" / "vscripts"
+            scripts.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(script, scripts / script.name)
+            result["finale_script"] = str(scripts / script.name)
     return result
 
 

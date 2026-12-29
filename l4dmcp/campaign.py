@@ -349,19 +349,7 @@ def build(key: str, levels_dir: str, out: str, game_dir: str | None = None, skip
                 time.sleep(10)
                 res = nav.nav_steps(ch, nav.seeds_from_cfg(c["cfg"]))
                 if lv == levels[-1] and res["areas_log"]:
-                    # the Director only runs a finale where the nav mesh has FINALE areas, and it spawns the waves out of
-                    # sight of the survivors, so the whole mesh is tagged. The mesh comes in separate connected pieces:
-                    # flood-select from every seed, then mark.
-                    ch.send(["nav_edit 1", "nav_clear_selected_set"], 30)
-                    for sx_, sy_, sz_ in nav.seeds_from_cfg(c["cfg"]):
-                        ch.send([f"setpos {sx_} {sy_} {sz_}", "setang 90 0 0"], 30)
-                        time.sleep(1.5)
-                        ch.send(["nav_flood_select"], 30)
-                        time.sleep(1.5)
-                    ch.send(["mark finale"], 30)
-                    time.sleep(1)
-                    ch.send(["nav_save"], 30)
-                    time.sleep(3)
+                    nav.mark_finale(ch, nav.seeds_from_cfg(c["cfg"]))
                     res["steps"].append("finale area marked")
                 info = nav.nav_info(navfile)
                 record({"level": name, "ok": bool(res["areas_log"]) and bool(info.get("analyzed")), "steps": res["steps"],

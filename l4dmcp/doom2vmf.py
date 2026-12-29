@@ -220,6 +220,46 @@ def sector_of_subsector(lv: Level, idx: int) -> int:
 
 
 # ---------------------------------------------------------------- VMF writing
+FINALE_SCRIPT = """// Waves, tanks and pauses, then the vehicle arrives.
+PANIC <- 0
+TANK <- 1
+DELAY <- 2
+
+DirectorOptions <-
+{
+	A_CustomFinale_StageCount = 9
+
+	A_CustomFinale1 = PANIC
+	A_CustomFinaleValue1 = 1
+	A_CustomFinale2 = DELAY
+	A_CustomFinaleValue2 = 12
+	A_CustomFinale3 = PANIC
+	A_CustomFinaleValue3 = 1
+	A_CustomFinale4 = TANK
+	A_CustomFinaleValue4 = 1
+	A_CustomFinale5 = DELAY
+	A_CustomFinaleValue5 = 10
+	A_CustomFinale6 = PANIC
+	A_CustomFinaleValue6 = 2
+	A_CustomFinale7 = TANK
+	A_CustomFinaleValue7 = 2
+	A_CustomFinale8 = DELAY
+	A_CustomFinaleValue8 = 15
+	A_CustomFinale9 = PANIC
+	A_CustomFinaleValue9 = 2
+
+	CommonLimit = 30
+	MegaMobSize = 40
+	MaxSpecials = 6
+	DominatorLimit = 3
+	SpecialRespawnInterval = 20
+	TankLimit = 2
+	WitchLimit = 0
+	ProhibitBosses = false
+}
+"""
+
+
 class Vmf:
     def __init__(self, theme):
         self.next_id = 1
@@ -307,7 +347,11 @@ class Vmf:
 
 # ---------------------------------------------------------------- conversion
 def convert(lv: Level, out: str, scale: float, vscale: float, headroom: float, theme: str, max_lights: int, wall: float, merge: bool = True, detail: bool = True, sky: bool = False, chain_walls: bool = True, brightness: float = 1.0, climb_help: bool = True, merge_tol: float = 0.002, min_area: float = 0.0,
-            enemies: bool = True, nav_cfg: str | None = None, nav_seeds: int = 10, campaign: dict | None = None):
+            enemies: bool = True, nav_cfg: str | None = None, nav_seeds: int = 10, campaign: dict | None = None, finale: bool = True):
+    if campaign is None and finale:  # a level on its own ends in a radio finale at the Doom exit
+        stem = Path(out).stem
+        campaign = {"index": 1, "total": 1, "finale": True, "finale_script": stem + "_finale"}
+        Path(out).with_name(stem + "_finale.nut").write_text(FINALE_SCRIPT)
     xs = [v[0] for v in lv.verts]
     ys = [v[1] for v in lv.verts]
     cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
@@ -696,11 +740,12 @@ def main():
     ap.add_argument("--nav-seeds", type=int, default=10, help="how many walkable seeds the nav script marks (default 10)")
     ap.add_argument("--campaign-json", help="make this level one map of a campaign: a JSON file with index, total, finale, next_map, lm_in, lm_out, ramp "
                                             "(the exit becomes a level change with a checkpoint door; a finale map gets a radio, an escape vehicle and its zone)")
+    ap.add_argument("--no-finale", action="store_true", help="a single level: do not add the finale radio, escape vehicle and script")
     ap.add_argument("--max-lights", type=int, default=900)
     a = ap.parse_args()
     lv = Level(Path(a.wad).read_bytes(), a.level)
     info = convert(lv, a.outfile, a.scale, a.vscale, a.headroom, a.theme, a.max_lights, a.wall, not a.no_merge, not a.no_detail, a.sky, not a.no_chain, a.brightness, not a.no_climb_help, a.merge_tol, a.min_area,
-                  not a.no_enemies, a.nav_cfg, a.nav_seeds, json.loads(Path(a.campaign_json).read_text()) if a.campaign_json else None)
+                  not a.no_enemies, a.nav_cfg, a.nav_seeds, json.loads(Path(a.campaign_json).read_text()) if a.campaign_json else None, not a.no_finale)
     print(info)
 
 
