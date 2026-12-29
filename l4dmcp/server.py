@@ -5,7 +5,7 @@ import json
 import sys
 import traceback
 
-from . import l4d
+from . import l4d, vpk
 
 PROTOCOL = "2024-11-05"
 
@@ -60,6 +60,19 @@ TOOLS = {
          "required": ["generator_dir", "outfile"]},
         lambda a: l4d.generate_map(a["generator_dir"], a.get("tilesdir", "tiles/corridor"), a.get("tilecount", 12),
                                    a.get("seed", 42), a["outfile"], a.get("no_rotate", False), a.get("cfgfile")),
+    ),
+    "l4d_vpk_list": (
+        "List the files in a VPK (an addon, or the game's pak01_dir.vpk split set) without extracting. Needs no game.",
+        {**S(vpk=STR("Path to the .vpk (the _dir.vpk of a split set)"), filter=STR("Only names containing this"),
+             limit=INT("Most names to return (default 200)")), "required": ["vpk"]},
+        lambda a: vpk.list_vpk(a["vpk"], a.get("filter"), a.get("limit", 200)),
+    ),
+    "l4d_vpk_extract": (
+        "Extract files from a VPK into a folder you name, checking each CRC. Existing files are kept unless overwrite is true. "
+        "Use a filter on the game's own archives: they hold thousands of files.",
+        {**S(vpk=STR("Path to the .vpk"), out=STR("Destination folder"), filter=STR("Only names containing this"),
+             overwrite=BOOL("Replace existing files (default false)")), "required": ["vpk", "out"]},
+        lambda a: vpk.extract_vpk(a["vpk"], a["out"], a.get("filter"), a.get("overwrite", False)),
     ),
     "l4d_doom_levels": (
         "List the levels in a Doom, Doom II or Freedoom WAD (vanilla format with BSP nodes).",
