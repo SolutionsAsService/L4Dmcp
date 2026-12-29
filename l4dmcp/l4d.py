@@ -19,7 +19,7 @@ AUTHORING_APPID = "563"
 # Console lines that are noise for a map author.
 NOISE = re.compile(r"SCRIPT PERF WARNING|Couldn't find custom font|Can't use cheat cvar|CDynamicFunction|FCVAR_")
 INTERESTING = re.compile(
-    r"rror|arning|issing|ailed|Couldn't|Couldn’t|leak|nav|Host_NewGame|Map:|spawn|finale|overflow|Unable|Cannot|Can't find",
+    r"rror|arning|issing|ailed|Couldn't|Couldn’t|leak|nav|Host_NewGame|Map:|spawn|finale|overflow|Unable|Cannot|Can't find|SHADW|AN ERROR HAS OCCUR|CALLSTACK|\*FUNCTION|vscript",
     re.I,
 )
 
@@ -207,19 +207,40 @@ def read_console_log(lines: int = 80, game_dir: str | None = None, all_lines: bo
     return {"path": str(p), "lines": rows[-lines:]}
 
 
-def run_map(map_name: str, seconds: int = 75, windowed: bool = True, game_dir: str | None = None) -> dict:
-    """Launch L4D2 on a map, wait, kill it, and return the interesting console lines.
+def install_addon(vpk: str, game_dir: str | None = None) -> dict:
+    """Copy an addon .vpk into left4dead2/addons (replaces a file of the same name)."""
+    inst = find_install(game_dir)
+    if not inst.get("found"):
+        return {"ok": False, "error": "L4D2 not found", "detail": inst}
+    source = Path(vpk)
+    if source.suffix.lower() != ".vpk" or not source.is_file():
+        return {"ok": False, "error": f"{vpk} is not a .vpk file"}
+    addons = Path(inst["content_dir"]) / "addons"
+    addons.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, addons / source.name)
+    return {"ok": True, "installed": str(addons / source.name)}
+
+
+def run_map(map_name: str, seconds: int = 75, windowed: bool = True, game_dir: str | None = None,
+            mode: str | None = None) -> dict:
+    """Launch L4D2 on a map (optionally in a game mode or mutation), wait, kill it, and return the interesting console lines.
 
     This opens a real game window on the user's desktop for the given time.
     """
     inst = find_install(game_dir)
     if not inst.get("found"):
         return {"ok": False, "error": "L4D2 not found"}
+    if not all(re.fullmatch(r"[\w-]+", n) for n in (map_name, mode or "coop")):
+        return {"ok": False, "error": "map and mode names are letters, digits, _ and -"}
+    from .nav import game_running
+
+    if game_running():
+        return {"ok": False, "error": "Left 4 Dead 2 is already running; a second copy is never started"}
     game = Path(inst["game_dir"])
     log = _console_log(inst)
     if log.exists():
         log.unlink()
-    args = ["-novid", "-console", "-condebug", "-insecure", "+sv_lan", "1", "+map", map_name]
+    args = ["-novid", "-console", "-condebug", "-insecure", "+sv_lan", "1", "+map", map_name] + ([mode] if mode else [])
     if windowed:
         args = ["-windowed", "-w", "800", "-h", "600"] + args
     p = subprocess.Popen([str(game / "left4dead2.exe"), *args], cwd=str(game))

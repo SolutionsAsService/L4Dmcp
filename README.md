@@ -10,6 +10,7 @@ An MCP server for modding Left 4 Dead 2 maps, built from what we learned getting
 | `l4d_validate_vmf` | Structural checks on a `.vmf` without the game: spawn, finale, duplicate ids, materials |
 | `l4d_compile_map` | Runs `vbsp`, `vvis`, `vrad`, detects leaks, installs the `.bsp` into `left4dead2/maps` |
 | `l4d_run_map` | Launches the game on a map for N seconds and returns the interesting console lines |
+| `l4d_install_addon` | Copies an addon `.vpk` into `left4dead2/addons`; `l4d_run_map` takes a `mode` to start it in that mutation |
 | `l4d_read_console_log` | Reads `console.log` filtered to errors and map events |
 | `l4d_generate_map` | Runs [L4D2MapGenerator](https://github.com/SolutionsAsService/L4D2MapGenerator) to produce a `.vmf` |
 | `l4d_vpk_list` | Lists what is in a `.vpk` (an addon, or the game's split `pak01_dir.vpk`) without extracting |

@@ -42,9 +42,15 @@ TOOLS = {
         "Launch L4D2 on a map in a window, wait, kill it, and return the interesting console lines. "
         "Opens a real game window on the user's desktop for the duration.",
         {**S(map_name=STR("Map name without .bsp"), seconds=INT("How long to leave the game running (default 75)"),
+             mode=STR("Game mode or mutation, e.g. shadwlaststand (default: the map's usual mode)"),
              windowed=BOOL("Windowed 800x600 (default true)"), game_dir=STR("Override the game folder")),
          "required": ["map_name"]},
-        lambda a: l4d.run_map(a["map_name"], a.get("seconds", 75), a.get("windowed", True), a.get("game_dir")),
+        lambda a: l4d.run_map(a["map_name"], a.get("seconds", 75), a.get("windowed", True), a.get("game_dir"), a.get("mode")),
+    ),
+    "l4d_install_addon": (
+        "Copy an addon .vpk (a mod or game mode) into left4dead2/addons, replacing one of the same name. Then use l4d_run_map with its mode.",
+        {**S(vpk=STR("Path to the .vpk"), game_dir=STR("Override the game folder")), "required": ["vpk"]},
+        lambda a: l4d.install_addon(a["vpk"], a.get("game_dir")),
     ),
     "l4d_read_console_log": (
         "Read left4dead2/console.log (written when the game runs with -condebug), filtered to errors and map events.",
